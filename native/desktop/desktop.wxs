@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?define UpgradeCode = "8EF5299A-7F60-4AAE-9ACB-BD7A1B9D1CC0" ?>
+<?define Uninstall = "Software\Microsoft\Windows\CurrentVersion\Uninstall\[RPD_UPGRADE]" ?>
+<?define WebView2 = "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" ?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Language="1033" Name="RProbeDesk" Manufacturer="RProbeDesk"
+           Version="$(var.Version)" UpgradeCode="$(var.UpgradeCode)">
+    <Package InstallerVersion="500" InstallScope="perUser" Compressed="yes" />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="RProbeDesk.exe" SourceFile="$(var.Stage)\RProbeDesk.exe" />
+    <Property Id="ARPPRODUCTICON" Value="RProbeDesk.exe" />
+    <Property Id="REINSTALLMODE" Value="emus" />
+    <Property Id="RPD_WEBVIEW2">
+      <RegistrySearch Id="WebViewMachine" Root="HKLM" Key="$(var.WebView2)" Name="pv" Type="raw" Win64="no" />
+      <RegistrySearch Id="WebViewUser" Root="HKCU" Key="$(var.WebView2)" Name="pv" Type="raw" Win64="no" />
+    </Property>
+    <Condition Message="Please install Microsoft Edge WebView2 Runtime before installing RProbeDesk.">
+      Installed OR (RPD_WEBVIEW2 AND RPD_WEBVIEW2 &lt;&gt; "0.0.0.0")
+    </Condition>
+
+    <!-- Preserve the per-user product family and custom directory used by jpackage. -->
+    <Upgrade Id="$(var.UpgradeCode)">
+      <UpgradeVersion Property="RPD_UPGRADE" Maximum="$(var.Version)" IncludeMaximum="yes" />
+      <UpgradeVersion Property="RPD_NEWER" Minimum="$(var.Version)" IncludeMinimum="no" OnlyDetect="yes" />
+    </Upgrade>
+    <Condition Message="A newer version of RProbeDesk is installed.">Installed OR NOT RPD_NEWER</Condition>
+    <Property Id="RPD_PREVIOUS_VERSION">
+      <RegistrySearch Id="VersionUser" Root="HKCU" Key="$(var.Uninstall)" Name="DisplayVersion" Type="raw" Win64="yes" />
+      <RegistrySearch Id="VersionMachine" Root="HKLM" Key="$(var.Uninstall)" Name="DisplayVersion" Type="raw" Win64="yes" />
+    </Property>
+    <Property Id="RPD_DIRECTORY">
+      <RegistrySearch Id="PathUser" Root="HKCU" Key="$(var.Uninstall)" Name="InstallLocation" Type="raw" Win64="yes" />
+      <RegistrySearch Id="PathMachine" Root="HKLM" Key="$(var.Uninstall)" Name="InstallLocation" Type="raw" Win64="yes" />
+      <RegistrySearch Id="RepairPath" Root="HKCU" Key="Software\RProbeDesk\RProbeDesk" Name="InstallLocation" Type="raw" Win64="yes" />
+    </Property>
+    <Property Id="INSTALLDIR" Secure="yes" />
+    <SetProperty Id="INSTALLDIR" Value="[RPD_DIRECTORY]" Before="CostInitialize" Sequence="both">RPD_DIRECTORY AND NOT INSTALLDIR</SetProperty>
+    <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLDIR]" After="CostFinalize" Sequence="execute">NOT REMOVE</SetProperty>
+
+    <!-- Flush removal of the legacy recursive-cleanup marker before uninstalling
+         old jpackage builds. The default install folder can also hold desk.properties. -->
+    <InstallExecuteSequence>
+      <RemoveRegistryValues Sequence="1501" />
+      <InstallExecute Sequence="1502">RPD_UPGRADE</InstallExecute>
+      <RemoveExistingProducts Sequence="1503">RPD_UPGRADE</RemoveExistingProducts>
+    </InstallExecuteSequence>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="DesktopFolder" />
+      <Directory Id="ProgramMenuFolder" />
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="INSTALLDIR" Name="RProbeDesk">
+          <Component Id="Workspace" Guid="ABE80B50-19FE-49EA-8787-4286F4944B2D">
+            <RegistryValue Root="HKCU" Key="Software\RProbeDesk\RProbeDesk" Name="InstallLocation" Value="[INSTALLDIR]" Type="string" KeyPath="yes" />
+            <RemoveRegistryValue Id="LegacyCleanup" Root="HKCU" Key="Software\RProbeDesk\RProbeDesk\[RPD_PREVIOUS_VERSION]" Name="RM_RF48431AECBD69377EA800D62616352F20" />
+            <File Id="AppExe" Source="$(var.Stage)\RProbeDesk.exe" />
+            <?ifdef DynamicLoader?>
+            <File Source="$(var.Stage)\WebView2Loader.dll" />
+            <?endif?>
+            <File Source="$(var.Stage)\rprobe-catalog.jar" />
+            <File Source="$(var.Stage)\LICENSE.txt" />
+            <File Source="$(var.Stage)\THIRD-PARTY-NOTICES.md" />
+            <Shortcut Id="DesktopLink" Directory="DesktopFolder" Name="RProbeDesk" Target="[#AppExe]" WorkingDirectory="INSTALLDIR" />
+            <Shortcut Id="MenuLink" Directory="ProgramMenuFolder" Name="RProbeDesk" Target="[#AppExe]" WorkingDirectory="INSTALLDIR" />
+            <RemoveFolder Id="RemoveAppDir" On="uninstall" />
+          </Component>
+          <Directory Id="TOOLS" Name="tools">
+            <Directory Id="SCRCPY" Name="scrcpy">
+              <Component Id="ScrcpyFiles" Guid="7103C2A5-45BE-448F-9FD2-B080097017A4">
+                <RegistryValue Root="HKCU" Key="Software\RProbeDesk\RProbeDesk" Name="Tools" Type="string" Value="[ProductVersion]" KeyPath="yes" />
+                <?include scrcpy.wxi?>
+                <RemoveFolder Id="RemoveScrcpyDir" On="uninstall" />
+                <RemoveFolder Id="RemoveToolsDir" Directory="TOOLS" On="uninstall" />
+              </Component>
+            </Directory>
+            <Directory Id="LICENSES" Name="licenses">
+              <Component Id="Licenses" Guid="4619A4C7-2929-4D75-BC73-2B496FB93C9C">
+                <RegistryValue Root="HKCU" Key="Software\RProbeDesk\RProbeDesk" Name="Licenses" Type="string" Value="[ProductVersion]" KeyPath="yes" />
+                <?include licenses.wxi?>
+                <RemoveFolder Id="RemoveLicensesDir" On="uninstall" />
+              </Component>
+            </Directory>
+            <Directory Id="SOURCES" Name="sources">
+              <Component Id="Sources" Guid="EE848318-B9CD-40C3-AD02-E028C14D8C09">
+                <RegistryValue Root="HKCU" Key="Software\RProbeDesk\RProbeDesk" Name="Sources" Type="string" Value="[ProductVersion]" KeyPath="yes" />
+                <?include sources.wxi?>
+                <RemoveFolder Id="RemoveSourcesDir" On="uninstall" />
+              </Component>
+            </Directory>
+          </Directory>
+        </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="Desktop" Title="RProbeDesk" Level="1">
+      <ComponentRef Id="Workspace" />
+      <ComponentRef Id="ScrcpyFiles" />
+      <ComponentRef Id="Licenses" />
+      <ComponentRef Id="Sources" />
+    </Feature>
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR" />
+    <UI>
+      <UIRef Id="WixUI_InstallDir" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="10">NOT Installed AND NOT RPD_DIRECTORY</Publish>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="10">NOT Installed AND RPD_DIRECTORY</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="10">1</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="10">NOT Installed AND RPD_DIRECTORY</Publish>
+    </UI>
+  </Product>
+</Wix>

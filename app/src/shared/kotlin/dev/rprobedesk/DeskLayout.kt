@@ -1,6 +1,7 @@
 package dev.rprobedesk
 
 import androidx.compose.animation.core.*
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -23,8 +24,8 @@ internal fun DeskFrame(desk:DeskController, work:WorkspaceModel, logs:()->Unit, 
         val frameWidth=maxWidth
         Row(Modifier.fillMaxSize()) {
             if(!compact) {
-                Column(Modifier.width(184.dp).fillMaxHeight().background(DeskSidebar).padding(horizontal=8.dp)) {
-                    Box(Modifier.padding(start=6.dp,top=16.dp,bottom=14.dp)) { DeskBrand() }
+                Column(Modifier.width(168.dp).fillMaxHeight().background(DeskSidebar).padding(horizontal=8.dp)) {
+                    Box(Modifier.padding(start=6.dp,top=12.dp,bottom=12.dp)) { DeskBrand() }
                     DeskScrollColumn(Modifier.weight(1f)) {
                         SideCaption("工作空间")
                         deskPages.filterNot { it=="设置" }.forEach { page ->
@@ -53,13 +54,13 @@ internal fun DeskFrame(desk:DeskController, work:WorkspaceModel, logs:()->Unit, 
                 Spacer(Modifier.width(1.dp).fillMaxHeight().background(DeskBorder))
             }
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                Row(Modifier.fillMaxWidth().heightIn(min=52.dp).background(DeskSurface).padding(horizontal=16.dp),
+                Row(Modifier.fillMaxWidth().heightIn(min=48.dp).background(DeskSurface).padding(horizontal=12.dp),
                     horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
                     if(compact) DeskBrand(showName=frameWidth >= 310.dp * LocalDensity.current.fontScale) else {
                         DeskIcon("镜像",DeskMuted,Modifier.size(16.dp))
                         Text(tr("工作空间"),fontSize=13.sp,color=DeskMuted)
                         Text("›",color=DeskMuted)
-                        Text(tr(desk.page),fontSize=13.sp,color=DeskInk,fontWeight=FontWeight.Medium)
+                        Text(tr(desk.page),fontSize=13.sp,color=DeskAccent,fontWeight=FontWeight.Medium)
                     }
                     val device = desk.activeDevice
                     val connecting=desk.connecting
@@ -75,19 +76,20 @@ internal fun DeskFrame(desk:DeskController, work:WorkspaceModel, logs:()->Unit, 
                         },CircleShape))
                         if(connecting!=null) {
                             Text(uiMessage("正在连接 ${connecting.address}"),Modifier.weight(1f,fill=false),
-                                maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=13.sp,color=DeskInk)
+                                maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=13.sp,color=DeskAccent)
                             DeskButton("取消") { desk.disconnect() }
                         } else
                         Column(Modifier.widthIn(max=if(compact) frameWidth * .7f else 360.dp).padding(vertical=4.dp), horizontalAlignment=Alignment.End) {
                             Text(device?.name?.ifBlank { desk.facts["型号"].orEmpty() } ?: tr("未连接设备"),
-                                maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=13.sp,color=DeskInk)
+                                maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=13.sp,
+                                fontWeight=if(device!=null) FontWeight.Medium else FontWeight.Normal,color=if(device!=null) DeskInk else DeskMuted)
                             if(device!=null) Text(device.address,Modifier.horizontalScroll(rememberScrollState()),maxLines=1,fontFamily=DeskMono,fontSize=12.sp,color=DeskMuted)
                         }
                     }
                 }
                 Divider(color=DeskBorder)
 
-                Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal=if(compact) 12.dp else 20.dp,vertical=if(compact) 10.dp else 16.dp)) {
+                Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal=if(compact) 12.dp else 16.dp,vertical=if(compact) 8.dp else 12.dp)) {
                     key(desk.page) { Box(Modifier.fillMaxSize().deskReveal()) { content() } }
                 }
                 if(compact) MobileNavigation(desk.page) { desk.page=it }
@@ -116,21 +118,27 @@ private fun SideCaption(label:String) {
 }
 
 @Composable
+private fun navFill(active:Boolean,fill:Color=if(MaterialTheme.colors.isLight) DeskSelection else DeskRaised):Color {
+    val target=if(active) fill else fill.copy(alpha=0f)
+    return if(LocalReducedMotion.current) target else animateColorAsState(target,tween(130)).value
+}
+
+@Composable
 private fun SideLink(icon:String,label:String,selected:Boolean,enabled:Boolean,count:String?=null,click:()->Unit) {
     val isTab = label in deskPages
-    Box(Modifier.fillMaxWidth().padding(vertical=1.dp).clip(DeskShape).background(if(selected) DeskSelection else Color.Transparent)
-        .then(if(selected) Modifier.border(1.dp,DeskSelectionBorder,DeskShape) else Modifier)
+    Box(Modifier.fillMaxWidth().padding(vertical=1.dp).clip(DeskShape).background(navFill(selected,DeskSelection))
+        .then(if(selected) Modifier.border(1.dp,DeskAccent.copy(alpha=.55f),DeskShape) else Modifier)
         .semantics { if(isTab) this.selected=selected }
         .clickable(enabled=enabled,role=if(isTab) Role.Tab else Role.Button,onClick=click)) {
 
-        Row(Modifier.fillMaxWidth().heightIn(min=40.dp).padding(horizontal=10.dp,vertical=5.dp),
+        Row(Modifier.fillMaxWidth().heightIn(min=if(TouchControls.current) 48.dp else 38.dp).padding(horizontal=10.dp,vertical=5.dp),
             horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.CenterVertically) {
             val color=if(!enabled) DeskMuted.copy(alpha=.58f) else if(selected) DeskAccent else DeskMuted
             DeskIcon(icon,color)
-            Text(tr(label),color=if(selected) DeskInk else color,fontSize=14.sp,fontWeight=if(selected) FontWeight.Medium else FontWeight.Normal)
+            Text(tr(label),color=color,fontSize=14.sp,fontWeight=FontWeight.Normal)
             if(count!=null) {
                 Spacer(Modifier.weight(1f))
-                Text(count,Modifier.background(DeskSurface,DeskShape).padding(horizontal=5.dp),fontSize=12.sp,color=DeskMuted)
+                Text(count,Modifier.background(DeskSurface,DeskShape).padding(horizontal=5.dp),fontFamily=DeskMono,fontSize=12.sp,color=if(selected) DeskAccent else DeskMuted)
             }
         }
     }
@@ -151,11 +159,12 @@ private fun MobileNavigation(current:String,select:(String)->Unit) {
                         Column(Modifier.weight(1f).heightIn(min=48.dp).semantics { selected=active }
                             .clickable(role=Role.Tab) { select(name) }.padding(vertical=4.dp),
                             verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
-                            if(!large) Box(Modifier.width(36.dp).background(if(active) DeskSelection else Color.Transparent,DeskShape)
+                            if(!large) Box(Modifier.width(36.dp).background(navFill(active),DeskShape)
                                 .padding(vertical=2.dp),contentAlignment=Alignment.Center) {
                                 DeskIcon(name,if(active) DeskAccent else DeskMuted,Modifier.size(17.dp))
                             }
-                            Text(tr(name),fontSize=11.sp,lineHeight=14.sp,color=if(active) DeskAccent else DeskMuted)
+                            Text(tr(name),fontSize=11.sp,lineHeight=14.sp,color=if(active) DeskAccent else DeskMuted,
+                                fontWeight=FontWeight.Normal)
                         }
                     }
                 }

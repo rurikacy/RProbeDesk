@@ -4,7 +4,7 @@ use jni::JNIEnv;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
-fn frame(header: i64) -> Result<(i32, i32)> {
+pub fn frame(header: i64) -> Result<(i32, i32)> {
     let kind = (header >> 32) as i32;
     let length = header as i32;
     if !(1..=4).contains(&kind)

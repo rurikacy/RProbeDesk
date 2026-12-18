@@ -70,7 +70,7 @@ fun DeskApp(host: HostBridge, prefs:DeskPreferences = remember(host) { DeskPrefe
         }
     }
     val reducedMotion by host.reducedMotion.collectAsState()
-    DeskTheme(reducedMotion,dark) {
+    DeskTheme(reducedMotion,dark,touch=!host.desktop) {
         Surface(Modifier.fillMaxSize(),color=DeskBackground) {
             Box(Modifier.fillMaxSize()) {
                 DeskFrame(desk,workspace,logs) {

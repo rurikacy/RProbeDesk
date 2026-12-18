@@ -298,7 +298,7 @@ class DeskUiTest {
         waitUntil(timeoutMillis=6000) { host.samples>before }
         onNode(tab and hasText("面板")).performClick()
         for(label in listOf("CPU","系统负载","GPU 占用","内存占用")) {
-            onNode(hasText(label) and hasText("60 s",substring=true)).assertIsDisplayed()
+            onNode(hasText(label) and hasText("近 2 分钟",substring=true)).assertIsDisplayed()
         }
     }
 

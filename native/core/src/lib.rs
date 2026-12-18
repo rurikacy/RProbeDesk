@@ -1,18 +1,30 @@
 mod adb_server;
+mod dashboard;
 mod discovery;
 mod log_stream;
 mod logcat;
 mod monitor;
+pub mod probe;
 mod runtime;
 mod session;
 mod shell;
-mod sync;
+pub mod sync;
 mod transport_error;
 mod trust;
 #[cfg(windows)]
-mod wireless;
+pub mod wireless;
 #[cfg(windows)]
 mod wireless_jni;
+mod workspace;
+
+// The Windows application consumes the same protocol and parsing code directly.
+pub use adb_server::{track, wait_for_disconnect, Tracker};
+pub use discovery::{discover, Record};
+pub use log_stream::Capture;
+pub use monitor::Reading;
+pub use runtime::runtime;
+pub use shell::frame as shell_frame;
+pub use trust::{decide, Decision};
 
 use jni::objects::{JClass, JObject, JString};
 use jni::sys::{jboolean, jlong};

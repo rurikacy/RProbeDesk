@@ -1,0 +1,24 @@
+#page.settings {max-width:none;container-type:inline-size}
+.settings-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:10px}
+.settings-layout .card {flex:auto;justify-content:space-between;gap:8px;padding:11px 13px}
+.settings-layout h2 svg {color:var(--accent)}
+.settings-layout .toolbar {justify-content:space-between}
+.settings-layout .grid2 {gap:8px 12px}
+.settings-layout .field {gap:3px}
+.settings-layout .dav-actions {gap:6px}
+.settings-layout .dav-actions button {flex:auto;padding-inline:7px}
+.settings-product {gap:12px;padding:11px 13px}
+.settings-product img {border-radius:var(--radius)}
+.settings-product .grow {flex-basis:230px}
+.settings-product .muted {margin-top:2px}
+@container (max-width:820px) {
+    .settings-layout .toolbar button svg {display:none}
+    .settings-layout .segments button {padding-inline:7px}
+}
+@container (max-width:670px) {
+    .settings-layout {grid-template-columns:1fr}
+}
+@container (max-width:380px) {
+    .settings-layout .grid2 {grid-template-columns:1fr}
+    .settings-layout .dav-actions button {flex-basis:40%}
+}

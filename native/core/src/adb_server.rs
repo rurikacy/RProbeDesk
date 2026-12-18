@@ -9,10 +9,10 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 // A connection to the local server ties every numeric transport ID to its server lifetime.
-struct Tracker {
+pub struct Tracker {
     socket: TcpStream,
     serial: String,
-    transport_id: i64,
+    pub transport_id: i64,
 }
 
 static NEXT: AtomicI64 = AtomicI64::new(1);
@@ -41,7 +41,7 @@ fn transport(list: &str, serial: &str) -> Option<i64> {
     })
 }
 
-fn subscribe(serial: String, port: i32) -> io::Result<i64> {
+pub fn track(serial: String, port: i32) -> io::Result<Tracker> {
     let port = u16::try_from(port)
         .ok()
         .filter(|p| *p != 0)
@@ -86,6 +86,15 @@ fn subscribe(serial: String, port: i32) -> io::Result<i64> {
     };
     // A subscription is idle while the device list is unchanged. closeTracker interrupts read_exact.
     socket.set_read_timeout(None)?;
+    Ok(Tracker {
+        socket,
+        serial,
+        transport_id,
+    })
+}
+
+fn subscribe(serial: String, port: i32) -> io::Result<i64> {
+    let tracker = track(serial, port)?;
     let mut trackers = TRACKERS
         .lock()
         .map_err(|_| io::Error::other("ADB tracker registry unavailable"))?;
@@ -93,14 +102,7 @@ fn subscribe(serial: String, port: i32) -> io::Result<i64> {
         return Err(io::Error::other("并行设备连接已达上限"));
     }
     let handle = NEXT.fetch_add(1, Ordering::Relaxed);
-    trackers.insert(
-        handle,
-        Arc::new(Tracker {
-            socket,
-            serial,
-            transport_id,
-        }),
-    );
+    trackers.insert(handle, Arc::new(tracker));
     Ok(handle)
 }
 
@@ -129,7 +131,7 @@ fn tracker(id: i64) -> Option<Arc<Tracker>> {
     TRACKERS.lock().ok()?.get(&id).cloned()
 }
 
-fn wait_for_disconnect(t: &Tracker) -> io::Result<&'static str> {
+pub fn wait_for_disconnect(t: &Tracker) -> io::Result<&'static str> {
     let mut deadline = None;
     loop {
         let remaining = deadline.map(|d: Instant| d.saturating_duration_since(Instant::now()));

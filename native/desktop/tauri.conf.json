@@ -1,0 +1,21 @@
+{
+  "productName": "RProbeDesk",
+  "version": "1.4.0",
+  "identifier": "dev.rprobedesk.desktop",
+  "build": { "frontendDist": "ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{
+      "title": "RProbeDesk", "width": 1200, "height": 800,
+      "minWidth": 900, "minHeight": 610, "center": true,
+      "zoomHotkeysEnabled": true
+    }],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'",
+      "capabilities": [{ "identifier": "main", "windows": ["main"], "permissions": ["core:event:allow-listen","core:event:allow-unlisten"] }]
+    }
+  },
+  "bundle": {
+    "icon": ["../../app/src/desktopMain/resources/rprobedesk.ico"]
+  }
+}

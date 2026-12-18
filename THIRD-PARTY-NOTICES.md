@@ -4,12 +4,25 @@ RProbeDesk 的项目源码采用 GNU Affero General Public License v3。下列�
 
 RProbeDesk is distributed under the GNU Affero General Public License v3. The components below retain their respective copyrights and terms. This page identifies the license texts in the installed software and the corresponding upstream sources. [Project license](LICENSE.txt)
 
-## 两端共用 / Both hosts
+## Windows 1.4.0
+
+Windows 版采用 Rust 和 Tauri。安装目录的 `tools/licenses/Rust-Windows-dependencies.txt` 由[打包脚本](native/desktop/collect-licenses.ps1)根据 [Cargo.lock](native/Cargo.lock) 和目标平台生成，包含直接依赖、传递依赖及构建工具的版本、来源和许可原文。Rust 标准库声明见同目录的 `Rust-stdlib-COPYRIGHT.html`。
+
+The Windows installer includes the resolved Cargo dependency notices and Rust standard library credits under `tools/licenses/`. Each entry links to the corresponding version on crates.io. To list the exact packages, run `cargo metadata --locked --format-version 1 --filter-platform x86_64-pc-windows-gnu --manifest-path native/desktop/Cargo.toml` for GNU builds or use `x86_64-pc-windows-msvc` for MSVC builds.
+
+| 组件 / Component | 许可及来源 / Terms and source |
+| --- | --- |
+| Desktop, webview and menus | [Tauri](https://github.com/tauri-apps/tauri), [single-instance plugin](https://github.com/tauri-apps/plugins-workspace), [Wry](https://github.com/tauri-apps/wry), [tray-icon](https://github.com/tauri-apps/tray-icon) and [muda](https://github.com/tauri-apps/muda) under Apache-2.0 or MIT. [Tao](https://github.com/tauri-apps/tao) under Apache-2.0. [rfd](https://github.com/PolyMeilex/rfd) under MIT. |
+| Windows APIs and WebView2 | [windows-rs](https://github.com/microsoft/windows-rs) under MIT or Apache-2.0. [webview2-rs](https://github.com/wravery/webview2-rs/blob/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE) under MIT, copyright Bill Avery. The Microsoft Edge WebView2 Runtime is installed separately. The dynamic or static loader comes from the [Microsoft WebView2 SDK 1.0.3800.47](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47). Its [license](native/desktop/licenses/WebView2-SDK-LICENSE.txt) and [third-party notices](native/desktop/licenses/WebView2-SDK-NOTICE.txt) are also installed under `tools/licenses/`. |
+| ADB, discovery and network I/O | [libadb](https://github.com/tarigo/libadb) and [Tokio](https://github.com/tokio-rs/tokio) under MIT. [mdns-sd](https://github.com/keepsimple1/mdns-sd), [flume](https://github.com/zesterer/flume) and [reqwest](https://github.com/seanmonstar/reqwest) under Apache-2.0 or MIT. [rustls](https://github.com/rustls/rustls) under Apache-2.0, ISC or MIT. [ring](https://github.com/briansmith/ring) under Apache-2.0 and ISC, including upstream BoringSSL notices. |
+| Data, archives and file handling | [Serde](https://github.com/serde-rs/serde), [serde_json](https://github.com/serde-rs/json), [base64](https://github.com/marshallpierce/rust-base64), [UUID](https://github.com/uuid-rs/uuid), [tempfile](https://github.com/Stebalien/tempfile), [rand](https://github.com/rust-random/rand) and [SHA-2](https://github.com/RustCrypto/hashes) under MIT or Apache-2.0. [zip](https://github.com/zip-rs/zip2) under MIT and [zlib-rs](https://github.com/trifectatechfoundation/zlib-rs) under Zlib. |
+
+## Android 与旧版 Compose 桌面端 / Android and legacy Compose desktop builds
 
 | 组件 / Component | 许可、作者及源码 / Terms, credits and source |
 | --- | --- |
-| Kotlin standard library 2.1.21 and kotlinx.coroutines 1.10.2 | Apache License 2.0, JetBrains and contributors. [Kotlin](https://github.com/JetBrains/kotlin/tree/v2.1.21) · [Coroutines](https://github.com/Kotlin/kotlinx.coroutines/tree/1.10.2) |
-| Compose Multiplatform 1.8.2, Material and AndroidX dependencies | Apache License 2.0, JetBrains and the Android Open Source Project. The Android host includes Activity Compose 1.10.1. See the Gradle dependency reports below for platform-specific modules. [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform/tree/v1.8.2) · [AndroidX](https://android.googlesource.com/platform/frameworks/support/) |
+| Kotlin standard library and kotlinx.coroutines 1.10.2 | Apache License 2.0, JetBrains and contributors. [Kotlin](https://github.com/JetBrains/kotlin) · [Coroutines](https://github.com/Kotlin/kotlinx.coroutines/tree/1.10.2) |
+| Compose Multiplatform, Material and AndroidX dependencies | Apache License 2.0, JetBrains and the Android Open Source Project. The Android host includes Activity Compose 1.10.1. See the Gradle dependency reports below for platform-specific modules. [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) · [AndroidX](https://android.googlesource.com/platform/frameworks/support/) |
 | OkHttp 4.12.0 / Okio | Apache License 2.0, Square and contributors. [OkHttp](https://github.com/square/okhttp/tree/parent-4.12.0) · [Okio](https://github.com/square/okio) · [License](app/src/commonMain/composeResources/files/licenses/Apache-2.0.txt) |
 | JetBrains Mono | SIL Open Font License 1.1, The JetBrains Mono Project Authors. [Font and source](https://github.com/JetBrains/JetBrainsMono) · [Bundled OFL text](app/src/commonMain/composeResources/files/licenses/jetbrains_mono-OFL.txt) |
 
@@ -20,7 +33,7 @@ RProbeDesk is distributed under the GNU Affero General Public License v3. The co
 .\gradlew.bat :app:dependencies --configuration releaseRuntimeClasspath
 ```
 
-## Windows MSI
+### 旧版 Windows MSI / Legacy Compose desktop installers
 
 - **Eclipse Temurin OpenJDK 17.0.21.1+2**。MSI 包含精简的 Windows x64 Java 运行时。已安装目录中的 `runtime/legal/<module>/` 保存各模块的许可证、例外条款和第三方声明。The bundled runtime retains the OpenJDK GPLv2 terms, the Classpath Exception where designated, the Assembly Exception and module-specific notices. This build records source revision `41b754a57540`. [OpenJDK source](https://github.com/adoptium/jdk17u/tree/41b754a57540) · [Temurin build scripts](https://github.com/adoptium/temurin-build/tree/8d9fd6fa96e5066571a13823b07c2934e5958d8b)
 - **Java Native Access 5.6.0**。Windows uses JNA for DPAPI under its Apache-2.0 option. [Source and terms](https://github.com/java-native-access/jna/tree/5.6.0) · [License](app/src/commonMain/composeResources/files/licenses/Apache-2.0.txt)
@@ -32,7 +45,9 @@ The installed application JAR contains the shared notices under `composeResource
 
 Windows also links libadb 0.9.0 (MIT), rustls, ring and their transitive dependencies into the Rust core. Runtime and build dependency credits from the locked Windows graph accompany the MSI under `app/resources/tools/licenses/`. [libadb](https://crates.io/crates/libadb/0.9.0) · [Windows Rust credits](app/packaging/windows/licenses/Rust-Windows-dependencies.txt)
 
-1.2.1 将下列 Windows 二进制安装到 `app/resources/tools/scrcpy/`。许可原文位于同级 `licenses/`。The package uses the unmodified files from Genymobile’s official release archive; the build checks the archive and server hashes. [Pinned inputs and hashes](app/packaging/windows/stage-tools.ps1) · [Upstream binary release](https://github.com/Genymobile/scrcpy/releases/tag/v3.3.4)
+## Windows 调试与镜像工具 / Windows debugging and mirroring tools
+
+1.4.0 将以下工具安装到 `tools/scrcpy/`，许可原文位于 `tools/licenses/`。旧版桌面端使用 `app/resources/tools/` 目录。The package uses the unmodified files from Genymobile’s official release archive. The build checks the archive and server hashes. [Pinned inputs and hashes](app/packaging/windows/stage-tools.ps1) · [Upstream binary release](https://github.com/Genymobile/scrcpy/releases/tag/v3.3.4)
 
 | Component | Distribution terms and corresponding source |
 | --- | --- |
@@ -41,7 +56,7 @@ Windows also links libadb 0.9.0 (MIT), rustls, ring and their transitive depende
 | FFmpeg 7.1.1 and dav1d 1.5.0 | The FFmpeg DLLs declare LGPL-2.1-or-later. Their dav1d decoder uses BSD-2-Clause terms. [FFmpeg license](app/packaging/windows/licenses/FFmpeg-LGPL.txt) · [dav1d credits](app/packaging/windows/licenses/dav1d-COPYING.txt) |
 | SDL 2.32.8 and libusb 1.0.29 | SDL uses the zlib license. libusb uses LGPL-2.1-or-later. [SDL source](https://github.com/libsdl-org/SDL/tree/release-2.32.8) · [SDL license](app/packaging/windows/licenses/SDL-LICENSE.txt) · [libusb license](app/packaging/windows/licenses/libusb-LGPL.txt) |
 
-Matching FFmpeg, dav1d and libusb source archives and the scrcpy v3.3.4 source tree are installed under `app/resources/tools/sources/`. To rebuild, use the bundled scrcpy dependency build scripts and MinGW cross toolchain. To use a modified DLL, exit the mirror and replace the corresponding DLL beside `scrcpy.exe` in a writable copy of the distribution, preserving its ABI. Users may modify these LGPL components and debug those modifications. [Build recipes](https://github.com/Genymobile/scrcpy/tree/v3.3.4/app/deps) · [Release build](https://github.com/Genymobile/scrcpy/tree/v3.3.4/release)
+Matching FFmpeg, dav1d and libusb source archives and the scrcpy v3.3.4 source tree are installed under `tools/sources/`. To rebuild, use the bundled scrcpy dependency build scripts and MinGW cross toolchain. To use a modified DLL, exit the mirror and replace the corresponding DLL beside `scrcpy.exe` in a writable copy of the distribution, preserving its ABI. Users may modify these LGPL components and debug those modifications. [Build recipes](https://github.com/Genymobile/scrcpy/tree/v3.3.4/app/deps) · [Release build](https://github.com/Genymobile/scrcpy/tree/v3.3.4/release)
 
 ## Android APK
 

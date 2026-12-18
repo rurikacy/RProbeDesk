@@ -1,0 +1,44 @@
+.ws-panel {min-width:0}
+.ws-panel [hidden] {display:none}
+.ws-panel [type=search] {min-width:180px}
+.ws-panel .row {gap:8px}
+.ws-apps, .ws-files {display:grid;gap:9px}
+.ws-apps {grid-template-columns:repeat(auto-fill,minmax(min(100%,276px),1fr));align-items:start}
+.ws-app {
+    min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:10px;border:1px solid var(--line);
+    border-radius:var(--radius);content-visibility:auto;contain-intrinsic-height:auto 112px
+}
+.ws-glyph {
+    flex:none;display:grid;place-items:center;width:37px;height:37px;
+    border-radius:10px;background:var(--soft);color:var(--accent)
+}
+.ws-glyph:has(img) {background:transparent}
+.ws-glyph img {width:100%;height:100%;object-fit:contain;display:block}
+.ws-glyph svg {width:21px;height:21px}
+.ws-label {
+    display:block;text-align:left;font-size:14px;line-height:1.55;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+code.ws-label {font-size:12px;user-select:text}
+.ws-meta {color:var(--muted);font-size:12px}
+.ws-frozen {color:var(--amber)}
+.ws-actions button, .ws-extra button {font-size:13px;min-height:29px;padding:4px 8px}
+.ws-actions .ws-launch:enabled {color:var(--success)}
+.ws-files {gap:0 16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,345px),1fr))}
+.ws-files .ws-file {
+    min-width:0;text-align:left;height:auto;padding:8px 6px;background:transparent;
+    border:0;border-bottom:1px solid var(--line);border-radius:0;color:var(--text)
+}
+.ws-files button.ws-file:hover {background:var(--soft);border-color:var(--line)}
+.ws-file .ws-glyph {width:31px;height:31px;border-radius:8px}
+button.ws-file .ws-glyph {background:var(--accent-soft)}
+.ws-file .ws-meta {font-weight:400}
+.ws-crumbs {gap:4px;padding:6px;border-radius:var(--radius);background:var(--soft)}
+.ws-crumbs button, .ws-recent button {max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere}
+.ws-crumbs button:last-child {font-weight:600;color:var(--text)}
+.ws-crumbs > svg {width:13px;color:var(--muted)}
+.ws-recent {max-height:210px;overflow:auto;display:grid;gap:4px}
+.ws-recent button {justify-content:flex-start}
+.ws-error, .ws-progress {font-size:13px;overflow-wrap:anywhere;color:var(--danger)}
+.ws-progress {position:sticky;top:0;z-index:1;background:var(--bg);padding:6px 0;color:var(--accent)}
+.ws-progress progress {accent-color:var(--accent)}

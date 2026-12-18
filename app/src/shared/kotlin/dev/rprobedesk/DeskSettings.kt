@@ -1,18 +1,25 @@
 package dev.rprobedesk
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import dev.rprobedesk.resources.Res
+import dev.rprobedesk.resources.rprobe_brand
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okio.buffer
 import okio.source
+import org.jetbrains.compose.resources.painterResource
 import java.io.File
 import java.util.Properties
 
@@ -113,19 +120,30 @@ internal class SyncSettingsState(private val prefs:DeskPreferences) {
 internal fun SettingsPage(desk:DeskController,cloud:SyncSettingsState) {
     var confirm by remember { mutableStateOf<String?>(null) }
     DisposableEffect(cloud) { onDispose { try { cloud.save() } catch(e:Exception) { desk.message=e.localizedMessage } } }
-    DeskScrollColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    val spacing=Arrangement.spacedBy(10.dp)
+    DeskScrollColumn(Modifier.fillMaxSize(),verticalArrangement=spacing) {
         DeskTitle("设置")
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            if(maxWidth >= 680.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale) {
-                Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) { GeneralSettings(desk) }
-                    Box(Modifier.weight(1f)) { SyncSettings(desk,cloud) { confirm=it } }
+            if(maxWidth >= 544.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=spacing) {
+                    Column(Modifier.weight(1f),verticalArrangement=spacing) {
+                        GeneralSettings(desk)
+                        if(!desk.host.desktop) FileSettings(desk,cloud)
+                    }
+                    Column(Modifier.weight(1f),verticalArrangement=spacing) {
+                        SettingsHeading("文件","同步与备份")
+                        if(desk.host.desktop) FileSettings(desk,cloud)
+                        WebDavSettings(desk,cloud) { confirm=it }
+                    }
                 }
-            } else Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            } else Column(verticalArrangement=spacing) {
                 GeneralSettings(desk)
-                SyncSettings(desk,cloud) { confirm=it }
+                SettingsHeading("文件","同步与备份")
+                FileSettings(desk,cloud)
+                WebDavSettings(desk,cloud) { confirm=it }
             }
         }
+        UpdateSettings(desk)
     }
     cloud.fileImport?.let { pending ->
         val counts="${pending.profile.deviceIds.size} 台设备、${pending.profile.commandCount} 条 Shell 收藏"
@@ -144,8 +162,8 @@ internal fun SettingsPage(desk:DeskController,cloud:SyncSettingsState) {
 @Composable
 private fun SettingsHeading(icon:String,label:String) {
     Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        DeskIcon(icon,DeskAccent)
-        Text(tr(label),fontWeight=FontWeight.SemiBold,color=DeskInk)
+        DeskIcon(icon,if(icon=="文件") DeskBlue else DeskAccent)
+        Text(tr(label),style=MaterialTheme.typography.subtitle1,color=DeskInk)
     }
 }
 
@@ -160,7 +178,7 @@ private fun SettingChoice(label:String,choices:@Composable ()->Unit) {
 @Composable
 private fun GeneralSettings(desk:DeskController) {
     SettingsHeading("设置","外观与交互")
-    Column(Modifier.fillMaxWidth().deskPanel().padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().deskPanel().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         SettingChoice("颜色模式") {
             DeskColorMode.entries.forEach { mode ->
                 DeskButton(mode.label,tint=DeskSelection,selected=desk.prefs.colorMode==mode) {
@@ -177,13 +195,12 @@ private fun GeneralSettings(desk:DeskController) {
             }
         }
     }
-    UpdateSettings(desk)
     if(desk.host.desktop) {
         SettingsHeading("Shell","主控工具")
         ToolChooser(desk,"adb")
         ToolChooser(desk,"scrcpy")
         Column(Modifier.fillMaxWidth().deskPanel().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Text(tr("关闭主窗口时"),fontWeight=FontWeight.SemiBold)
+            Text(tr("关闭主窗口时"),fontWeight=FontWeight.Medium)
             Tools {
                 for((label,tray) in listOf("最小化到托盘" to true,"退出程序" to false)) {
                     DeskButton(label,tint=DeskSelection,selected=desk.prefs.closeToTray==tray) {
@@ -235,49 +252,63 @@ internal class UpdateSettingsState {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UpdateSettings(desk: DeskController) {
     val update = desk.updates
     Column(Modifier.fillMaxWidth().deskPanel().padding(12.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(uiMessage("当前版本 ${desk.host.appVersion}"), fontWeight=FontWeight.SemiBold)
         val installing = update.available != null
         val taskActive = desk.workspace.busy || desk.snapshotBusy || desk.mirrorBusy || desk.connecting != null
-        DeskButton(if (installing) "下载并安装更新" else "检查更新", !update.busy && !(installing && taskActive), tint=DeskSelection) {
-            update.run(desk)
+        FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
+            verticalArrangement=Arrangement.spacedBy(8.dp),itemVerticalAlignment=Alignment.CenterVertically) {
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Image(painterResource(Res.drawable.rprobe_brand),contentDescription=null,modifier=Modifier.size(42.dp))
+                Column {
+                    Text("RProbeDesk",style=MaterialTheme.typography.subtitle1)
+                    Text(uiMessage("当前版本 ${desk.host.appVersion}"),style=MaterialTheme.typography.body2,color=DeskMuted)
+                    Text("Rurikacy · GNU AGPL v3",style=MaterialTheme.typography.body2,color=DeskMuted)
+                }
+            }
+            DeskButton(if (installing) "下载并安装更新" else "检查更新", !update.busy && !(installing && taskActive), tint=DeskSelection) {
+                update.run(desk)
+            }
         }
         if (update.status.isNotBlank()) Text(uiMessage(update.status), color=if(update.failed) DeskError else DeskMuted)
     }
 }
 
 @Composable
-private fun SyncSettings(desk:DeskController,cloud:SyncSettingsState,confirm:(String)->Unit) {
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        SettingsHeading("文件","同步与备份")
-        Column(Modifier.fillMaxWidth().deskPanel().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Text(tr("文件同步"),fontWeight=FontWeight.SemiBold)
-            Text(tr("通过文件转移设备资料、分组方式、设备顺序及 Shell 收藏与排序。"),color=DeskMuted)
-            Tools {
-                DeskButton("导出同步文件",!cloud.busy,tint=DeskSelection) { cloud.exportFile(desk) }
-                DeskButton("导入同步文件",!cloud.busy,tint=DeskSelection) { cloud.chooseImport(desk) }
-            }
-            if(cloud.fileStatus.isNotBlank()) Text(uiMessage(cloud.fileStatus),color=DeskMuted)
+private fun FileSettings(desk:DeskController,cloud:SyncSettingsState) {
+    Column(Modifier.fillMaxWidth().deskPanel().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text(tr("文件同步"),style=MaterialTheme.typography.subtitle1)
+        Text(tr("通过文件转移设备资料、分组方式、设备顺序及 Shell 收藏与排序。"),style=MaterialTheme.typography.body2,color=DeskMuted)
+        Tools {
+            DeskButton("导出同步文件",!cloud.busy,tint=DeskSelection) { cloud.exportFile(desk) }
+            DeskButton("导入同步文件",!cloud.busy,tint=DeskSelection) { cloud.chooseImport(desk) }
         }
-        WebDavSettings(desk,cloud,confirm)
+        if(cloud.fileStatus.isNotBlank()) Text(uiMessage(cloud.fileStatus),color=DeskMuted)
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WebDavSettings(desk:DeskController,cloud:SyncSettingsState,confirm:(String)->Unit) {
     Column(Modifier.fillMaxWidth().deskPanel().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(tr("WebDAV 云同步"),fontWeight=FontWeight.SemiBold)
-        Text(tr("同步设备资料、分组方式、设备顺序及 Shell 收藏与排序。坚果云请使用第三方应用密码。"),color=DeskMuted)
+        Text(tr("WebDAV 云同步"),style=MaterialTheme.typography.subtitle1)
+        Text(tr("同步设备资料、分组方式、设备顺序及 Shell 收藏与排序。坚果云请使用第三方应用密码。"),style=MaterialTheme.typography.body2,color=DeskMuted)
         val c=cloud.config
         DeskInput(c.server,"WebDAV 服务器地址",{cloud.config=cloud.config.copy(server=it)},enabled=!cloud.busy)
         if(c.server.startsWith("http://",ignoreCase=true)) Text(tr("HTTP 会明文传输账户与密码。"),color=DeskError)
-        DeskInput(c.account,"WebDAV 账户",{cloud.config=cloud.config.copy(account=it)},enabled=!cloud.busy)
-        DeskInput(c.password,"WebDAV 密码",{cloud.config=cloud.config.copy(password=it)},visual=PasswordVisualTransformation(),enabled=!cloud.busy)
-        DeskInput(c.root,"远程根目录",{cloud.config=cloud.config.copy(root=it)},enabled=!cloud.busy)
-        DeskInput(c.profile,"同步配置名",{cloud.config=cloud.config.copy(profile=it)},enabled=!cloud.busy)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns=if(maxWidth>=310.dp*LocalDensity.current.fontScale) 2 else 1
+            FlowRow(Modifier.fillMaxWidth(),maxItemsInEachRow=columns,horizontalArrangement=Arrangement.spacedBy(8.dp),
+                verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                DeskInput(c.account,"WebDAV 账户",{cloud.config=cloud.config.copy(account=it)},Modifier.weight(1f),enabled=!cloud.busy)
+                DeskInput(c.password,"WebDAV 密码",{cloud.config=cloud.config.copy(password=it)},Modifier.weight(1f),visual=PasswordVisualTransformation(),enabled=!cloud.busy)
+                DeskInput(c.root,"远程根目录",{cloud.config=cloud.config.copy(root=it)},Modifier.weight(1f),enabled=!cloud.busy)
+                DeskInput(c.profile,"同步配置名",{cloud.config=cloud.config.copy(profile=it)},Modifier.weight(1f),enabled=!cloud.busy)
+            }
+        }
         Tools {
             DeskButton("测试连接",!cloud.busy,tint=DeskSelection) { cloud.run("测试连接",desk) }
             PrimaryButton("上传到云端",!cloud.busy) { confirm("上传到云端") }

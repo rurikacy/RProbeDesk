@@ -1,19 +1,19 @@
 <resources>
-    <color name="rpd_canvas">#F5F6F8</color>
-    <color name="rpd_surface">#FFFFFF</color>
-    <color name="rpd_input">#F2F2F5</color>
-    <color name="rpd_border">#DADBE2</color>
-    <color name="rpd_ink">#23232A</color>
-    <color name="rpd_secondary">#5E606C</color>
-    <color name="rpd_purple">#7955BC</color>
-    <color name="rpd_on_accent">#FFFFFF</color>
-    <color name="rpd_selection">#EFEAF8</color>
+    <color name="rpd_canvas">#F8F8F9</color>
+    <color name="rpd_surface">#FEFEFE</color>
+    <color name="rpd_input">#F3F3F5</color>
+    <color name="rpd_border">#E1E0E5</color>
+    <color name="rpd_ink">#27262C</color>
+    <color name="rpd_secondary">#64616D</color>
+    <color name="rpd_purple">#6043B8</color>
+    <color name="rpd_on_accent">#FAF8FF</color>
+    <color name="rpd_selection">#F0EBFC</color>
     <bool name="rpd_light_bars">true</bool>
     <style name="RProbeAppBase" parent="@android:style/Theme.Material.Light.NoActionBar" />
     <style name="RProbeDialogBase" parent="@android:style/Theme.Material.Light.Dialog.Alert" />
     <style name="RProbeApp" parent="RProbeAppBase">
         <item name="android:forceDarkAllowed">false</item>
-        <item name="android:windowBackground">@color/rpd_surface</item>
+        <item name="android:windowBackground">@color/rpd_canvas</item>
         <item name="android:windowLightStatusBar">@bool/rpd_light_bars</item>
         <item name="android:windowLightNavigationBar">@bool/rpd_light_bars</item>
         <item name="android:colorAccent">@color/rpd_purple</item>

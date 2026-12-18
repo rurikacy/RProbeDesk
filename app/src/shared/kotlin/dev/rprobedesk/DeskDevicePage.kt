@@ -3,6 +3,8 @@
 package dev.rprobedesk
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -21,11 +23,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.platform.LocalDensity
-import java.util.Locale
+import androidx.compose.ui.platform.LocalWindowInfo
 import kotlin.math.roundToInt
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -408,42 +413,40 @@ internal fun MetricGrid(sample:DeskMetrics?) {
         gauges.forEach { gauge ->
             val tone=when(gauge.label) {
                 "内存占用" -> DeskBlue
-                "电池" -> DeskGreen
-                "磁盘占用" -> DeskWarning
+                "电池","GPU 占用" -> DeskGreen
+                "系统负载" -> DeskWarning
                 else -> DeskAccent
             }
-            Column(Modifier.deskPanel().semantics(mergeDescendants=true) {}.padding(12.dp),
-                verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Text(tr(gauge.label),style=MaterialTheme.typography.body2,color=DeskMuted)
-                val value=gauge.percent
-                if(value!=null) {
-                    val display=if(LocalReducedMotion.current) value.toFloat() else
-                        animateFloatAsState(value.toFloat(),tween(320)).value
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Text("${display.roundToInt()}%",fontFamily=DeskMono,fontSize=23.sp,lineHeight=28.sp,color=DeskInk)
-                        if(gauge.label=="整机 CPU" || gauge.label=="GPU 占用") {
-                            Box(Modifier.size(24.dp)) {
-                                CircularProgressIndicator(1f,Modifier.fillMaxSize(),color=DeskRaised,strokeWidth=3.dp)
-                                CircularProgressIndicator((display/100f).coerceIn(0f,1f),Modifier.fillMaxSize(),color=tone,strokeWidth=3.dp)
-                            }
-                        }
+            Column(Modifier.deskPanel().semantics(mergeDescendants=true) {}.padding(horizontal=9.dp,vertical=8.dp),
+                verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr(gauge.label),fontSize=12.sp,lineHeight=15.sp,color=DeskMuted)
+                        Text(gauge.percent?.let { "${it.roundToInt()}%" } ?: "—",fontFamily=DeskMono,
+                            fontSize=21.sp,lineHeight=25.sp,fontWeight=FontWeight.Medium,
+                            color=if(gauge.percent==null) DeskMuted else DeskInk)
                     }
-                    LinearProgressIndicator((display/100f).coerceIn(0f,1f),Modifier.fillMaxWidth().height(3.dp),
-                        color=tone,backgroundColor=DeskRaised)
+                    val amount=((gauge.percent ?: 0.0)/100).toFloat().coerceIn(0f,1f)
+                    val progress=animateFloatAsState(amount,tween(if(LocalReducedMotion.current) 0 else 320,easing=LinearOutSlowInEasing))
+                    val track=DeskRaised
+                    Canvas(Modifier.size(34.dp).padding(2.dp)) {
+                        val stroke=Stroke(4.dp.toPx())
+                        drawCircle(track,style=stroke)
+                        drawArc(tone,-90f,360f*progress.value,false,style=stroke)
+                    }
                 }
-                else Text("—",fontFamily=DeskMono,fontSize=23.sp,lineHeight=28.sp,color=DeskMuted)
                 val detail=when {
                     sample==null -> "采样中"
                     gauge.detail.isBlank() || gauge.detail=="—" -> "不可用"
                     else -> gauge.detail
                 }
-                Text(uiMessage(detail),fontSize=12.sp,lineHeight=16.sp,color=DeskMuted)
+                Text(uiMessage(detail),fontSize=11.sp,lineHeight=14.sp,color=DeskMuted)
             }
         }
     }) { cards,constraints ->
         val width=constraints.maxWidth
-        val gap=8.dp.roundToPx()
-        val fit=((width+gap)/((148.dp*scale).roundToPx()+gap)).coerceAtLeast(1)
+        val gap=6.dp.roundToPx()
+        val fit=((width+gap)/((138.dp*scale).roundToPx()+gap)).coerceAtLeast(1)
         val columns=when { fit>=6 -> 6; fit>=3 -> 3; else -> fit }
         fun columnStart(column:Int)=(column*(width+gap).toDouble()/columns).roundToInt()
         val widths=cards.indices.map { index ->
@@ -462,25 +465,30 @@ internal fun MetricGrid(sample:DeskMetrics?) {
 }
 
 @Composable
-private fun MetricHistory(samples:List<DeskMetrics>) {
-    if(samples.isEmpty()) return
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(top=8.dp)) {
+private fun MetricHistory(samples:DashboardHistory) {
+    if(samples.cpu.size==0) return
+    val animate=!LocalReducedMotion.current && LocalWindowInfo.current.isWindowFocused
+    val progress=remember(samples,animate) { Animatable(if(animate) 0f else 1f) }
+    LaunchedEffect(progress) {
+        if(animate) progress.animateTo(1f,tween(360,easing=LinearOutSlowInEasing))
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top=6.dp)) {
         val scale=LocalDensity.current.fontScale
         val columns=when {
-            maxWidth>=960.dp*scale -> 4
-            maxWidth>=480.dp*scale -> 2
+            maxWidth>=720.dp*scale -> 4
+            maxWidth>=290.dp*scale -> 2
             else -> 1
         }
-        Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
             for(first in 0 until 4 step columns) {
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     for(index in first until first+columns) {
                         val cell=Modifier.weight(1f)
                         when(index) {
-                            0 -> HistoryChart("CPU",samples,DeskAccent,cell,value=DeskMetrics::cpu)
-                            1 -> HistoryChart("系统负载",samples,DeskWarning,cell,percent=false,value=DeskMetrics::load)
-                            2 -> HistoryChart("GPU 占用",samples,DeskGreen,cell,value=DeskMetrics::gpu)
-                            3 -> HistoryChart("内存占用",samples,DeskBlue,cell,value=DeskMetrics::memoryPercent)
+                            0 -> HistoryChart("CPU",samples.cpu,DeskAccent,cell) { progress.value }
+                            1 -> HistoryChart("系统负载",samples.load,DeskWarning,cell) { progress.value }
+                            2 -> HistoryChart("GPU 占用",samples.gpu,DeskGreen,cell) { progress.value }
+                            3 -> HistoryChart("内存占用",samples.memory,DeskBlue,cell) { progress.value }
                         }
                     }
                 }
@@ -490,35 +498,58 @@ private fun MetricHistory(samples:List<DeskMetrics>) {
 }
 
 @Composable
-private fun HistoryChart(label:String,samples:List<DeskMetrics>,color:Color,modifier:Modifier,
-                         percent:Boolean=true,value:(DeskMetrics)->Double?) {
-    val latest=samples.last()
-    val limit=if(percent) 100 else kotlin.math.ceil(samples.maxOf { value(it) ?: 0.0 }).toInt().coerceAtLeast(1)
-    val unit=if(percent) "%" else ""
-    val reading=value(latest)?.let { if(percent) "${it.roundToInt()}%" else String.format(Locale.ROOT,"%.2f",it) }
-    Column(modifier.deskPanel().semantics(mergeDescendants=true) {}.padding(horizontal=12.dp,vertical=8.dp),
+private fun HistoryChart(label:String,series:MetricTrend,color:Color,modifier:Modifier,progress:()->Float) {
+    Column(modifier.deskPanel().semantics(mergeDescendants=true) {}.padding(horizontal=9.dp,vertical=7.dp),
         verticalArrangement=Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Text(tr(label),Modifier.weight(1f),fontSize=13.sp,fontWeight=FontWeight.Medium)
-            Text(reading ?: tr("不可用"),fontFamily=DeskMono,fontSize=12.sp,color=if(reading==null) DeskMuted else color)
+            Text(tr("近 2 分钟"),fontSize=11.sp,color=DeskMuted)
         }
-        Canvas(Modifier.fillMaxWidth().height(28.dp).padding(2.dp)) {
-            var previous:Offset?=null
-            var time=0L
-            for(sample in samples) {
-                val x=size.width*(1f-(latest.captured-sample.captured)/60000f)
-                val point=value(sample)?.let { Offset(x,size.height*(1f-(it/limit).toFloat().coerceIn(0f,1f))) }
-                if(point!=null) {
-                    val from=previous
-                    if(from!=null && sample.captured-time<=6000) drawLine(color,from,point,1.75.dp.toPx())
-                    else drawCircle(color,1.5.dp.toPx(),point)
-                    if(sample===latest) drawCircle(color,2.dp.toPx(),point)
-                }
-                previous=point
-                time=sample.captured
+        val area=Modifier.fillMaxWidth().height(52.dp)
+        if(series.minimum==null) {
+            Box(area,contentAlignment=Alignment.Center) { Text(tr("不可用"),fontSize=12.sp,color=DeskMuted) }
+            return@Column
+        }
+        val path=remember { Path() }
+        val fill=remember(color) { Brush.verticalGradient(listOf(color.copy(alpha=.17f),color.copy(alpha=0f))) }
+        val rule=DeskBorder
+        Canvas(area.padding(5.dp)) {
+            drawLine(rule,Offset(0f,center.y),Offset(size.width,center.y),1f)
+            val fraction=progress()
+            val stroke=Stroke(1.8.dp.toPx())
+            var previous=Offset.Unspecified
+            var start=0f
+            fun finish() {
+                if(previous==Offset.Unspecified) return
+                drawPath(path,color,style=stroke)
+                path.lineTo(previous.x,size.height)
+                path.lineTo(start,size.height)
+                path.close()
+                drawPath(path,fill)
+                path.reset()
+                previous=Offset.Unspecified
             }
+            for(index in 0 until series.size) {
+                val value=series.y(index,fraction)
+                if(!value.isFinite()) { finish(); continue }
+                val x=series.x(index,fraction)*size.width
+                val y=(1f-value)*size.height
+                if(previous==Offset.Unspecified) {
+                    start=x
+                    path.moveTo(x,y)
+                    drawCircle(color,1.4.dp.toPx(),Offset(x,y))
+                } else {
+                    val dx=(x-previous.x)*.38f
+                    path.cubicTo(previous.x+dx,previous.y,x-dx,y,x,y)
+                }
+                previous=Offset(x,y)
+                if(index==series.size-1) {
+                    drawCircle(color.copy(alpha=.17f),5.dp.toPx(),previous)
+                    drawCircle(color,2.8.dp.toPx(),previous)
+                }
+            }
+            finish()
         }
-        Text("60 s  ·  0–$limit$unit",fontSize=10.sp,lineHeight=12.sp,fontFamily=DeskMono,color=DeskMuted)
     }
 }
 
@@ -555,6 +586,11 @@ private fun SampleTime(desk:DeskController) {
 
 @Composable
 internal fun PanelPage(desk:DeskController) {
+    val focused=LocalWindowInfo.current.isWindowFocused
+    DisposableEffect(desk,focused) {
+        desk.panelFocused.value=focused
+        onDispose { desk.panelFocused.value=false }
+    }
     val mirrorOn by desk.host.mirrorActive.collectAsState()
     val hasSample by remember(desk) { derivedStateOf { desk.metrics!=null } }
     val power by remember(desk) { derivedStateOf { mapOf("电池" to (desk.metrics?.battery ?: "—"), "电池温度" to (desk.metrics?.temperature ?: "—")) } }

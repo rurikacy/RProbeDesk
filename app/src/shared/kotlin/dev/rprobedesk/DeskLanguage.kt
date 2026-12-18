@@ -166,6 +166,7 @@ private val englishLabels=mapOf(
     "磁盘占用" to "Disk usage",
     "/data 分区" to "/data partition",
     "采样中" to "Sampling…",
+    "近 2 分钟" to "Last 2 min",
     "电池" to "Battery",
     "电池温度" to "Battery temperature",
     "采样时间" to "Sampled",

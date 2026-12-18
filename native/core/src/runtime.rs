@@ -13,6 +13,6 @@ static RUNTIME: LazyLock<io::Result<Runtime>> = LazyLock::new(|| {
         .build()
 });
 
-pub(crate) fn runtime() -> io::Result<&'static Runtime> {
+pub fn runtime() -> io::Result<&'static Runtime> {
     RUNTIME.as_ref().map_err(io::Error::other)
 }

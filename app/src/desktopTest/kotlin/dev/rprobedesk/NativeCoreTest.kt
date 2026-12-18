@@ -10,6 +10,25 @@ import org.junit.Test
 import kotlin.test.*
 
 class NativeCoreTest {
+    @Test fun dashboardKeepsTwoMinutesAndScalesEachCurveIndependently() {
+        assertEquals(440L,NativeDashboard.delayMillis(true,60L))
+        assertEquals(2500L,NativeDashboard.delayMillis(false,0L))
+        val first=parseMetrics("10% TOTAL: cpu\nload=2.5",null,0)
+        val last=parseMetrics("20% TOTAL: cpu\nload=2.5",null,500)
+        val h=DashboardHistory().append(0,first).append(500,last)
+        assertEquals(10.0,h.cpu.minimum)
+        assertEquals(20.0,h.cpu.maximum)
+        assertEquals(0f,h.cpu.y(0,1f))
+        assertEquals(1f,h.cpu.y(1,1f))
+        assertEquals(.5f,h.load.y(1,1f))
+        assertNull(h.gpu.minimum)
+        assertTrue(h.gpu.y(1,1f).isNaN())
+        val next=h.append(120_501,last)
+        assertEquals(1,next.cpu.size)
+        assertEquals(1f,next.cpu.x(0,1f))
+        assertEquals(.5f,next.cpu.y(0,1f))
+    }
+
     @Test fun malformedRepliesAreRejectedAndJavaIoErrorsSurviveJni() {
         val path = "/test"
         val payload = ByteArrayOutputStream()

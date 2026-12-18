@@ -29,6 +29,11 @@ internal object NativeCore {
     @JvmStatic external fun trust(expected: String, current: String, previous: String,
         known: Boolean, paired: Boolean, requirePair: Boolean): Int
     @JvmStatic external fun metrics(text: String, previous: LongArray): MonitorReading
+    @JvmStatic external fun probe(text: String): Array<String>
+    @JvmStatic external fun review(changed: Boolean, checkIds: Boolean, known: Boolean,
+        previousId: String, currentId: String, previousModel: String, currentModel: String): String?
+    @JvmStatic external fun panelDetails(text: String): Array<String>
+    @JvmStatic external fun panelCommand(): String
     @JvmStatic external fun openLog(): Long
     @JvmStatic external fun appendLog(handle: Long, bytes: ByteArray, size: Int)
     @JvmStatic external fun noteLog(handle: Long, text: String)

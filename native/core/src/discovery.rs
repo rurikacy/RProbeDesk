@@ -17,11 +17,11 @@ const LIMIT: usize = 128;
 const IDLE: Duration = Duration::from_secs(8);
 const TTL: Duration = Duration::from_secs(120);
 #[derive(Clone, PartialEq)]
-struct Record {
-    name: String,
-    service: &'static str,
-    port: u16,
-    addresses: Vec<String>,
+pub struct Record {
+    pub name: String,
+    pub service: &'static str,
+    pub port: u16,
+    pub addresses: Vec<String>,
 }
 #[derive(Default)]
 struct Cache {
@@ -194,6 +194,28 @@ fn run(state: &Arc<Discovery>) -> Result<(), Box<dyn std::error::Error>> {
     })();
     let _ = daemon.shutdown();
     result
+}
+
+pub fn discover(wait: Duration) -> io::Result<Vec<Record>> {
+    let state = service()?;
+    let cache = state
+        .cache
+        .lock()
+        .map_err(|_| io::Error::other("Discovery unavailable"))?;
+    let (cache, _) = state
+        .changed
+        .wait_timeout_while(cache, wait, |c| c.records.is_empty() && !c.stopped)
+        .map_err(|_| io::Error::other("Discovery unavailable"))?;
+    if let Some(error) = &cache.error {
+        return Err(io::Error::other(error.clone()));
+    }
+    let now = Instant::now();
+    Ok(cache
+        .records
+        .values()
+        .filter(|(until, _)| *until > now)
+        .map(|(_, record)| record.clone())
+        .collect())
 }
 
 fn publish(env: &mut JNIEnv, callback: &JObject, records: &[Record]) -> jni::errors::Result<()> {

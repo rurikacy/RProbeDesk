@@ -12,14 +12,14 @@ pub(super) fn fingerprint(spki: &[u8]) -> String {
 
 #[repr(i32)]
 #[derive(Debug, PartialEq)]
-enum Decision {
+pub enum Decision {
     Accept,
     Confirm,
     RequirePair,
     RejectKey,
     RejectPlaintext,
 }
-fn decide(
+pub fn decide(
     expected: &str,
     current: &str,
     previous: &str,

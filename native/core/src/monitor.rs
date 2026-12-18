@@ -3,22 +3,22 @@ use jni::sys::jobject;
 use jni::JNIEnv;
 
 #[derive(Default)]
-struct Reading {
-    cpu: Vec<i64>,
-    fallback: Option<f64>,
-    memory: Option<i64>,
-    available: Option<i64>,
-    gpu: Option<f64>,
-    load: Option<f64>,
-    cores: Option<i32>,
-    disk: Option<f64>,
-    disk_total: Option<i64>,
-    disk_used: Option<i64>,
-    level: Option<i32>,
-    scale: Option<i32>,
-    status: Option<i32>,
-    temperature: Option<i32>,
-    test_battery: bool,
+pub struct Reading {
+    pub cpu: Vec<i64>,
+    pub fallback: Option<f64>,
+    pub memory: Option<i64>,
+    pub available: Option<i64>,
+    pub gpu: Option<f64>,
+    pub load: Option<f64>,
+    pub cores: Option<i32>,
+    pub disk: Option<f64>,
+    pub disk_total: Option<i64>,
+    pub disk_used: Option<i64>,
+    pub level: Option<i32>,
+    pub scale: Option<i32>,
+    pub status: Option<i32>,
+    pub temperature: Option<i32>,
+    pub test_battery: bool,
 }
 
 fn percent(raw: &str) -> Option<f64> {
@@ -30,7 +30,7 @@ fn percent(raw: &str) -> Option<f64> {
 }
 
 impl Reading {
-    fn parse(text: &str) -> Self {
+    pub fn parse(text: &str) -> Self {
         let mut r = Self::default();
         for line in text.lines().map(str::trim) {
             if let Some(stat) = line.strip_prefix("cpu ") {
@@ -82,7 +82,7 @@ impl Reading {
         r
     }
 
-    fn cpu_percent(&self, previous: &[i64]) -> Option<f64> {
+    pub fn cpu_percent(&self, previous: &[i64]) -> Option<f64> {
         if self.cpu.len() != previous.len() || self.cpu.is_empty() {
             return self.fallback;
         }

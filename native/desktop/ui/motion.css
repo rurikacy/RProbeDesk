@@ -1,0 +1,39 @@
+/* Animate only changes of view or state, never a data refresh. */
+@keyframes arrive {from {opacity:.45;translate:0 5px}}
+@keyframes fade {from {opacity:0}}
+@keyframes open-dialog {from {opacity:0;translate:0 5px;scale:.98}}
+@keyframes notify {from {opacity:0;translate:9px 0}}
+@keyframes busy {to {rotate:360deg}}
+@keyframes pulse {50% {box-shadow:0 0 0 4px #e7a12530}}
+@media (prefers-reduced-motion:no-preference) {
+    :root {--ease:cubic-bezier(.2,.78,.25,1)}
+    #page.enter {animation:arrive 155ms var(--ease)}
+    #title:has(+ #page.enter) h1,.ws-extra:not([hidden]) {animation:arrive 130ms var(--ease)}
+    dialog[open] {animation:open-dialog 160ms var(--ease)}
+    dialog[open]::backdrop {animation:fade 120ms ease-out}
+    .notice {animation:notify 160ms var(--ease)}
+    #top .busy {animation:pulse 1s ease-in-out infinite}
+    .record,.record .glyph,.ws-app,.metric,.search svg,input,select,textarea {
+        transition:background-color 130ms,border-color 130ms,color 130ms
+    }
+    .record .glyph,.ws-glyph,button svg {
+        transition:scale 140ms var(--ease),translate 140ms var(--ease),rotate 160ms var(--ease),color 130ms
+    }
+    button {transition:background-color 120ms,color 120ms,border-color 120ms,scale 135ms var(--ease),opacity 100ms}
+    button:active:enabled:not(.grip) {scale:.965;transition-duration:60ms}
+    button.icon-btn:active:enabled {scale:.9}
+    aside button:hover:enabled svg,button:hover:enabled [data-icon=arrowRight] {translate:2px 0}
+    button:hover:enabled [data-icon=refresh] {rotate:45deg}
+    button:disabled [data-icon=refresh],.ws-panel[inert] [data-icon=refresh] {animation:busy .8s linear infinite}
+    button[aria-expanded=true] [data-icon=more] {rotate:90deg}
+    .search:focus-within svg {color:var(--accent)}
+    .record:hover .glyph,.ws-app:hover .ws-glyph,.ws-file:hover .ws-glyph {scale:1.07}
+    .metric:hover,.ws-app:hover {border-color:color-mix(in srgb,var(--muted) 45%,var(--line))}
+    details {interpolate-size:allow-keywords}
+    details::details-content {height:0;overflow:clip;transition:height 160ms var(--ease),content-visibility 160ms allow-discrete}
+    details[open]::details-content {height:auto}
+    summary {list-style:none;transition:color 100ms}
+    summary:hover {color:var(--accent)}
+    summary::before {content:"";display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;rotate:-45deg;margin:0 10px 2px 1px;transition:rotate 130ms var(--ease)}
+    details[open] summary::before {rotate:45deg}
+}

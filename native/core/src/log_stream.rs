@@ -23,7 +23,7 @@ struct Row {
     fields: [i32; 9],
 }
 #[derive(Default)]
-struct Capture {
+pub struct Capture {
     rows: VecDeque<Row>,
     partial: Vec<u8>,
     truncated: bool,
@@ -32,6 +32,17 @@ struct Capture {
     scratch: Vec<i8>,
 }
 impl Capture {
+    pub fn rows_since(&self, after: u64) -> (u64, impl Iterator<Item = (&str, [i32; 9])>) {
+        let remaining = self.written.saturating_sub(after) as usize;
+        let skip = self.rows.len().saturating_sub(remaining);
+        (
+            self.written,
+            self.rows
+                .iter()
+                .skip(skip)
+                .map(|r| (r.text.as_str(), r.fields)),
+        )
+    }
     fn row(&mut self, text: &str, truncated: bool) {
         let text = text.strip_suffix('\r').unwrap_or(text);
         let mut end = text.len().min(LINE_BYTES);
@@ -84,7 +95,7 @@ impl Capture {
         });
         self.written += 1;
     }
-    fn finish(&mut self) {
+    pub fn finish(&mut self) {
         if !self.partial.is_empty() || self.truncated {
             let mut bytes = std::mem::take(&mut self.partial);
             let text = String::from_utf8_lossy(&bytes);
@@ -94,7 +105,7 @@ impl Capture {
             self.truncated = false;
         }
     }
-    fn append(&mut self, bytes: &[u8]) {
+    pub fn append(&mut self, bytes: &[u8]) {
         for block in bytes.split_inclusive(|b| *b == b'\n') {
             let end = block.last() == Some(&b'\n');
             let content = &block[..block.len() - usize::from(end)];

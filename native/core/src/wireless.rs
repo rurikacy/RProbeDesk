@@ -112,7 +112,7 @@ struct Stream {
     _slot: OwnedSemaphorePermit,
 }
 
-pub(super) struct Device {
+pub struct Device {
     writer: Writer,
     pump: JoinHandle<()>,
     pin: String,
@@ -193,7 +193,7 @@ async fn offers_tls(addr: SocketAddr) -> io::Result<bool> {
     }
 }
 
-pub(super) async fn connect(addr: SocketAddr, key_dir: &Path, expected: String) -> io::Result<i64> {
+pub async fn connect(addr: SocketAddr, key_dir: &Path, expected: String) -> io::Result<i64> {
     if !timeout(DEADLINE, offers_tls(addr))
         .await
         .map_err(|_| io::ErrorKind::TimedOut)??
@@ -313,7 +313,7 @@ pub(super) async fn dial(id: i64, addr: SocketAddr, dir: &Path, pin: String) -> 
         result = connect(addr,dir,pin) => result,
     }
 }
-pub(super) fn device(handle: i64) -> io::Result<Arc<Device>> {
+pub fn device(handle: i64) -> io::Result<Arc<Device>> {
     DEVICES
         .lock()
         .map_err(err)?
@@ -321,7 +321,7 @@ pub(super) fn device(handle: i64) -> io::Result<Arc<Device>> {
         .cloned()
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotConnected, "无线会话已关闭"))
 }
-pub(super) fn close(handle: i64) {
+pub fn close(handle: i64) {
     let removed = DEVICES
         .lock()
         .ok()
@@ -348,16 +348,16 @@ async fn stopped<T: Clone>(mut rx: watch::Receiver<Option<T>>) -> Option<T> {
         .and_then(|v| v.clone())
 }
 impl Device {
-    pub(super) async fn ended(&self) -> io::Error {
+    pub async fn ended(&self) -> io::Error {
         let reason = stopped(self.ended.subscribe())
             .await
             .unwrap_or_else(|| Arc::new(io::Error::from(io::ErrorKind::NotConnected)));
         io::Error::new(reason.kind(), reason)
     }
-    pub(super) fn pin(&self) -> &str {
+    pub fn pin(&self) -> &str {
         &self.pin
     }
-    pub(super) async fn open(&self, name: &str) -> io::Result<i64> {
+    pub async fn open(&self, name: &str) -> io::Result<i64> {
         if name.contains('\0') || name.len() > 1024 {
             return Err(err("Invalid service"));
         }
@@ -393,7 +393,7 @@ impl Device {
             .cloned()
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotConnected, "ADB stream closed"))
     }
-    pub(super) async fn read(&self, h: i64, buf: &mut [u8], idle_ms: i32) -> io::Result<i32> {
+    pub async fn read(&self, h: i64, buf: &mut [u8], idle_ms: i32) -> io::Result<i32> {
         let stream = self.channel(h)?;
         let mut cancel = stream.cancel.subscribe();
         let read = async {
@@ -411,7 +411,7 @@ impl Device {
             value = read => value,
         }
     }
-    pub(super) async fn write(&self, h: i64, data: &[u8]) -> io::Result<()> {
+    pub async fn write(&self, h: i64, data: &[u8]) -> io::Result<()> {
         let stream = self.channel(h)?;
         let mut cancel = stream.cancel.subscribe();
         tokio::select! {
@@ -422,7 +422,7 @@ impl Device {
                 result.map_err(|_| io::ErrorKind::TimedOut)?.map_err(transport_failure),
         }
     }
-    pub(super) fn close_stream(self: Arc<Self>, h: i64) {
+    pub fn close_stream(self: Arc<Self>, h: i64) {
         let stream = self
             .channels
             .lock()

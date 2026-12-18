@@ -272,7 +272,6 @@ internal class WorkspaceModel(
     fun appAction(app: TargetApp, action: String) = job("应用","$action · ${app.name}") {
         val device = requireNotNull(session)
         val user = userForChange()
-        val pkg = remoteArg(app.name)
         val detail = "$target · Android 用户 $user\n${app.name}"
         ask("$action ${app.name}", detail + when(action) {
             "卸载" -> "\n将移除此用户的应用及数据。"
@@ -280,19 +279,10 @@ internal class WorkspaceModel(
             else -> ""
         }, action)
         check(device.currentUser() == user) { "Android 用户已切换，请刷新" }
-        val cmd = when (action) {
-            "启动" -> {
-                val out = device.checked("cmd package resolve-activity --brief --user $user -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p $pkg")
-                val activity = out.lineSequence().map { it.trim() }.lastOrNull { it.startsWith(app.name + "/") }
-                    ?: error("应用没有可启动的入口")
-                "am start --user $user -n ${remoteArg(activity)}"
-            }
-            "停止" -> "am force-stop --user $user $pkg"
-            "冻结" -> "pm disable-user --user $user $pkg"
-            "解冻" -> "pm enable --user $user $pkg"
-            "卸载" -> "pm uninstall --user $user $pkg"
-            else -> error("未知操作")
-        }
+        val activities = if (action == "启动") {
+            device.checked("cmd package resolve-activity --brief --user $user -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "+remoteArg(app.name))
+        } else null
+        val cmd = NativeWorkspace.action(user, app.name, action, activities)
         submitted = "$action · ${app.name} · Android 用户 $user"
         val reply = device.checked(cmd)
         check(!reply.contains("Error:", true) && !reply.contains("Failure [", true)) { reply }

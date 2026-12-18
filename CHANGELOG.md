@@ -1,5 +1,29 @@
 # 发布记录 / Changelog
 
+## v1.4.0 · 2026-12-18
+
+### 中文
+
+- Windows 桌面端改用 Rust 和 Tauri 2，界面由 Microsoft Edge WebView2 显示。从 1.3.0 升级时沿用安装目录、设备资料、Shell 收藏和设置。
+- Windows 和 Android 共用 Rust 核心解析设备参数、核对设备身份。Android 通过 JNI 调用 Rust 处理面板统计与采样调度、应用和文件列表、APK 清单。Kotlin 继续负责平台适配、Compose 界面和协程编排。
+- 面板在前台且获得焦点时每 0.5 秒采样一次，切换工作区或窗口失焦后仍每 2.5 秒采样一次，隐藏窗口时暂停采样。每条曲线按最近两分钟内各自的最小值与最大值缩放。
+- 工作台采用中性深浅配色，Windows 标题栏跟随应用主题。左侧菜单用紫色细边框标出当前页面。设置页显示产品图标，宽屏双栏、窄屏单栏。
+- 拖动设备或 Shell 收藏时，其他卡片会自动让位。收藏标题支持多行，与指令预览同字号，用紫色和略重的字形区分。切页和面板更新加入短动效。
+- 应用列表分批读取设备上的应用名称与图标，切换页面时保留已加载的图标。日志区始终使用深色背景，按日志等级区分颜色。
+- Android 通用 APK 和四个分架构包的版本码均为 27，沿用 1.3.0 签名。已在 Android 模拟器上验证从 1.3.0 覆盖升级。[Windows 模拟设备测试](qa/windows-rust/README.md)验证了同一地址断线后的自动重连，以及设备标识变化时拒绝重连。上述测试均使用模拟环境。
+
+### English
+
+- The Windows app now uses Rust, Tauri 2 and Microsoft Edge WebView2. Upgrades from 1.3.0 preserve the installation directory, device records, Shell favorites and settings.
+- Windows and Android share a Rust core for parsing device properties and verifying identity. Android calls Rust through JNI to compute Dashboard metrics, schedule sampling, process app and file lists and parse APK manifests. Kotlin handles platform integration, the Compose UI and coroutine coordination.
+- The Dashboard samples every 0.5 seconds while in focus and every 2.5 seconds on other pages or when the window loses focus. Hiding the window pauses sampling. Each chart scales independently to its minimum and maximum over the last two minutes.
+- The Windows title bar follows the app theme. A thin purple outline marks the active sidebar item. Settings shows the product icon and switches from two columns to one on narrow screens.
+- Device cards and Shell favorites move aside during drag-and-drop. Favorite titles wrap and use the same size as command previews, with purple text and a slightly heavier weight. Page changes and Dashboard updates use short transitions.
+- The app list loads names and icons from the device in batches and keeps them across page changes. Logs use a dark background in both themes and distinguish severity levels by color.
+- The universal Android APK and four single-ABI builds use version code 27 and the 1.3.0 signing identity. An Android emulator test verified the in-place upgrade from 1.3.0. [Windows tests with simulated devices](qa/windows-rust/README.md) verified automatic reconnection at the same address and rejection when the device identity changed.
+
+[发布说明与下载 / Release notes and downloads](https://github.com/rurikacy/RProbeDesk/releases/tag/v1.4.0) · [SHA-256](https://github.com/rurikacy/RProbeDesk/releases/download/v1.4.0/SHA256SUMS.txt)
+
 ## v1.3.0 · 2026-11-28
 
 ### 中文

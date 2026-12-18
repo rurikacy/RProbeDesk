@@ -19,7 +19,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.input.pointer.*
@@ -237,7 +239,7 @@ private fun FileWorkspace(m: WorkspaceModel,dualColumn:Boolean) {
                     val current = path==m.directory
                     Text(if(path=="/") tr("根目录") else path.substringAfterLast('/'),
                         Modifier.clickable(enabled=ready && !current,role=Role.Button) { m.browse(path) }.padding(6.dp),
-                        fontWeight=if(current) FontWeight.SemiBold else FontWeight.Normal,color=if(current) DeskInk else DeskAccent)
+                        fontWeight=if(current) FontWeight.Medium else FontWeight.Normal,color=if(current) DeskInk else DeskAccent)
                 }
             }
         }
@@ -265,8 +267,8 @@ private fun FileWorkspace(m: WorkspaceModel,dualColumn:Boolean) {
                     Row(Modifier.fillMaxWidth()
                         .then(if(f.directory) Modifier.clickable(enabled=ready,role=Role.Button,onClick=enter) else Modifier)
                         .padding(8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Box(Modifier.size(28.dp).background(if(f.directory) DeskSelection else DeskRaised,DeskShape),
-                            contentAlignment=Alignment.Center) { DeskIcon(if(f.directory) "文件" else "日志",if(f.directory) DeskAccent else DeskMuted) }
+                        Box(Modifier.size(28.dp).background(if(f.directory) DeskPaleBlue else DeskRaised,DeskShape),
+                            contentAlignment=Alignment.Center) { DeskIcon(if(f.directory) "文件" else "日志",if(f.directory) DeskBlue else DeskMuted) }
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                             Text(f.name,fontWeight=FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis)
                             if(stacked) Text(tr(when { f.link -> "符号链接"; f.directory -> "目录"; f.regular -> byteCount(f.bytes); else -> "特殊文件" }) +
@@ -277,7 +279,7 @@ private fun FileWorkspace(m: WorkspaceModel,dualColumn:Boolean) {
                             Text(deskTime(f.modified*1000L),Modifier.width(170.dp),fontFamily=DeskMono,fontSize=12.sp,color=DeskMuted)
                         }
                         Box(Modifier.width(48.dp),contentAlignment=Alignment.CenterEnd) {
-                        if(f.directory) Text("›",fontSize=20.sp,color=DeskAccent)
+                        if(f.directory) Text("›",fontSize=20.sp,color=DeskBlue)
                         else if(f.regular) DeskButton(if(fileActions==f.name) "收起" else "⋯",ready,Modifier.semantics { contentDescription=uiMessage("文件操作 ${f.name}") }) {
                             fileActions=if(fileActions==f.name) null else f.name
                         }
@@ -358,7 +360,7 @@ private fun ShellWorkspace(m: WorkspaceModel) {
                 if (commands.isNotEmpty()) item(key="favorites",contentType="heading") {
                     FlowRow(Modifier.fillMaxWidth().padding(top=16.dp,bottom=8.dp),itemVerticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                        Text(tr("收藏"),fontWeight=FontWeight.SemiBold,fontSize=16.sp)
+                        Text(tr("收藏"),style=MaterialTheme.typography.subtitle1,color=DeskWarning)
                         for(mode in listOf(false,true)) DeskButton(if(mode) "按标签" else "不分组",tint=DeskSelection,selected=mode==grouped) {
                             try { m.prefs.setGroupCommandsByTag(mode) } catch(e:Exception) { m.commandError(e) }
                         }
@@ -388,9 +390,8 @@ private fun ShellWorkspace(m: WorkspaceModel) {
                                 }
                                 Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(item.name,style=MaterialTheme.typography.body2,fontWeight=FontWeight.SemiBold,
-                                                color=DeskInk,maxLines=if(inline) 1 else 2,overflow=TextOverflow.Ellipsis)
+                                        Column(Modifier.weight(if(inline) 1.5f else 1f)) {
+                                            Text(item.name,fontSize=12.sp,lineHeight=16.sp,fontWeight=FontWeight(470),color=DeskAccent)
                                             if(!grouped && item.tag.isNotEmpty()) Text(item.tag,color=lerp(tone,DeskInk,.3f),
                                                 fontSize=12.sp,lineHeight=16.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                                         }
@@ -432,7 +433,7 @@ private fun ShellWorkspace(m: WorkspaceModel) {
         var text by remember { mutableStateOf(edited?.command ?: m.command) }
         DeskDialog({ editing = false }, title = { Text(tr("收藏命令")) }, text = {
             DeskScrollColumn(Modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                DeskInput(name, "名称", { name = it }, Modifier.initialKeyboardFocus())
+                DeskInput(name, "名称", { name = it }, Modifier.initialKeyboardFocus(),single=false,maxLines=2)
                 DeskInput(tag,"标签",{ tag=it })
                 DeskInput(text, "命令", { text = it }, single = false, maxLines = 6)
             }
@@ -449,7 +450,7 @@ private fun ShellConsole(m:WorkspaceModel,ready:Boolean,favorite:()->Unit) {
     Column(Modifier.fillMaxWidth().background(DeskSidebar,DeskShape).padding(12.dp),
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            DeskIcon("Shell",DeskAccent)
+            DeskIcon("Shell",if(m.session!=null) DeskGreen else DeskMuted)
             Text(m.target.ifBlank { tr("未连接设备") },fontFamily=DeskMono,fontSize=13.sp,color=DeskMuted)
         }
         DeskInput(m.command,"设备 Shell 命令",{ m.command=it },monospace=true,single=false,maxLines=6)
@@ -486,7 +487,7 @@ private fun ShellOutput(m:WorkspaceModel) {
 
 @Composable
 private fun ShellCommandPreview(command:String,modifier:Modifier) {
-    Text(command,modifier,fontFamily=DeskMono,fontSize=12.sp,lineHeight=16.sp,color=DeskMuted,
+    Text(command,modifier,fontFamily=DeskMono,fontSize=12.sp,lineHeight=16.sp,color=lerp(DeskMuted,DeskSurface,.08f),
         maxLines=1,overflow=TextOverflow.Ellipsis)
 }
 
@@ -538,12 +539,16 @@ private fun LogWorkspace(m: WorkspaceModel) {
                 filters = false
             } }, dismissButton = { DeskButton("取消") { filters = false } })
         }
-        LogReader(m,visibleRows,following) { following=false }
+        val selection = remember { TextSelectionColors(DarkDeskPalette.blue, DarkDeskPalette.blue.copy(alpha=.32f)) }
+        CompositionLocalProvider(LocalTextSelectionColors provides selection) {
+            LogReader(m,visibleRows,following) { following=false }
+        }
     }
 }
 
 @Composable
 private fun LogReader(m:WorkspaceModel,visibleRows:State<List<DeviceLog>>,following:Boolean,stopFollowing:()->Unit) {
+    val palette = DarkDeskPalette
     val rows=visibleRows.value
     val list=rememberLazyListState()
     val dragged by list.interactionSource.collectIsDraggedAsState()
@@ -554,11 +559,11 @@ private fun LogReader(m:WorkspaceModel,visibleRows:State<List<DeviceLog>>,follow
     Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text(tr(if(m.logRunning) "采集中" else "已停止")+"  ·  "+uiMessage("${rows.size} 行") + if(m.dropped>0) "  ·  "+uiMessage("已淘汰 ${m.dropped} 行") else "",
             fontFamily = DeskMono, fontSize = 12.sp)
-        if (rows.isEmpty() && m.logs.isNotEmpty()) Text(tr("没有匹配的日志"), fontSize = 13.sp)
-        if(rows.isEmpty() && m.logs.isEmpty()) Row(Modifier.fillMaxWidth().background(DeskRaised,DeskShape).padding(16.dp),
+        if (rows.isEmpty() && m.logs.isNotEmpty()) Text(tr("没有匹配的日志"), Modifier.fillMaxWidth().background(palette.sidebar,DeskShape), fontSize = 13.sp, color=palette.muted)
+        if(rows.isEmpty() && m.logs.isEmpty()) Row(Modifier.fillMaxWidth().background(palette.raised,DeskShape).padding(16.dp),
             horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
-            DeskIcon("日志",DeskMuted)
-            Text(tr(if(m.logRunning) "等待日志" else "等待采集"),color=DeskMuted)
+            DeskIcon("日志",palette.muted)
+            Text(tr(if(m.logRunning) "等待日志" else "等待采集"),color=palette.muted)
         }
         val userScroll=Modifier.pointerInput(Unit) {
             awaitPointerEventScope {
@@ -571,11 +576,11 @@ private fun LogReader(m:WorkspaceModel,visibleRows:State<List<DeviceLog>>,follow
             if(it.type==KeyEventType.KeyDown && it.key in listOf(Key.DirectionUp,Key.DirectionDown,Key.PageUp,Key.PageDown,Key.MoveHome,Key.MoveEnd)) stopFollowing()
             false
         }
-        DeskLazyColumn(Modifier.fillMaxSize().then(userScroll).background(DeskSidebar,DeskShape), state = list, onBarScroll={ stopFollowing() }, contentPadding=PaddingValues(8.dp)) {
+        DeskLazyColumn(Modifier.fillMaxSize().then(userScroll).background(palette.sidebar,DeskShape), state = list, onBarScroll={ stopFollowing() }, contentPadding=PaddingValues(8.dp)) {
             items(rows,key={it.sequence},contentType={"log"}) { row ->
-                val stripe = when (row.level) { 'E', 'F' -> DeskError; 'I' -> DeskAccent; 'W' -> DeskWarning; 'D' -> DeskBlue; else -> DeskMuted }
-                Row(Modifier.fillMaxWidth().background(lerp(DeskSurface,stripe,.16f)),verticalAlignment = Alignment.Top) {
-                    Text(row.level?.toString() ?: "·",Modifier.background(lerp(DeskSurface,stripe,.26f),DeskShape)
+                val stripe = when (row.level) { 'E', 'F' -> palette.error; 'I' -> palette.accent; 'W' -> palette.warning; 'D' -> palette.blue; else -> palette.muted }
+                Row(Modifier.fillMaxWidth().background(lerp(palette.sidebar,stripe,.08f)),verticalAlignment = Alignment.Top) {
+                    Text(row.level?.toString() ?: "·",Modifier.background(lerp(palette.sidebar,stripe,.16f),DeskShape)
                         .padding(horizontal=5.dp,vertical=1.dp),fontSize=11.sp,lineHeight=16.sp,fontFamily=DeskMono,color=stripe)
                     Spacer(Modifier.width(8.dp))
                     val match = m.filter.text
@@ -591,7 +596,7 @@ private fun LogReader(m:WorkspaceModel,visibleRows:State<List<DeviceLog>>,follow
                         append(row.text.substring(pos))
                     } }
                     SelectionContainer {
-                        Text(display,Modifier.padding(top=1.dp,bottom=1.dp,end=6.dp),fontFamily=DeskMono,fontSize=12.sp,lineHeight=17.sp,color=DeskInk)
+                        Text(display,Modifier.padding(top=1.dp,bottom=1.dp,end=6.dp),fontFamily=DeskMono,fontSize=12.sp,lineHeight=17.sp,color=palette.ink)
                     }
                 }
             }

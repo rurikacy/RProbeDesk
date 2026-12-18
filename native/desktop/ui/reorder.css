@@ -1,0 +1,10 @@
+.records.reordering {isolation:isolate;user-select:none}
+.records.reordering,.reordering .grip {cursor:grabbing}
+.records.reordering .record.lifted {
+    position:relative;z-index:1;border-radius:var(--radius);
+    background:color-mix(in srgb,var(--accent-soft) 45%,var(--surface));
+    box-shadow:0 4px 14px #0002,0 1px 3px #0001;
+}
+@media (prefers-reduced-motion:no-preference) {
+    .records.reordering .record:not(.lifted) {transition:translate 145ms var(--ease)}
+}

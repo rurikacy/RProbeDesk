@@ -9,7 +9,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import java.io.IOException
 
 internal fun deskTime(millis: Long) = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(millis))
@@ -35,7 +37,8 @@ internal class DeskController(val host: HostBridge, val prefs: DeskPreferences, 
     val activeDevice: DeskDevice? get() = activeRecord?.let { record ->
         prefs.devices.firstOrNull { it.id == record.id && it.address == record.address } ?: record
     }
-    var metricHistory by mutableStateOf(emptyList<DeskMetrics>())
+    val panelFocused = MutableStateFlow(false)
+    var metricHistory by mutableStateOf(DashboardHistory())
         private set
     var lastSampleDevice by mutableStateOf<DeskDevice?>(null)
         private set
@@ -117,7 +120,7 @@ internal class DeskController(val host: HostBridge, val prefs: DeskPreferences, 
         disconnect()
         val attempt = generation
         metrics = null
-        metricHistory = emptyList()
+        metricHistory = DashboardHistory()
         lastSampleDevice = null
         facts = emptyMap()
         panelDetails = null
@@ -295,6 +298,7 @@ internal class DeskController(val host: HostBridge, val prefs: DeskPreferences, 
     suspend fun sample(target: DeviceSession) {
         var previous: CpuTicks? = metrics?.ticks
         while (currentCoroutineContext().isActive && session === target) {
+            val started = System.nanoTime()
             try {
                 val values = withTimeoutOrNull(12_000) { target.shell(metricCommand) } ?: error("采样超时")
                 val sample = parseMetrics(values.stdout, previous, System.currentTimeMillis())
@@ -302,12 +306,19 @@ internal class DeskController(val host: HostBridge, val prefs: DeskPreferences, 
                 lastTraffic = System.nanoTime()
                 previous = sample.ticks
                 lastSampleDevice = activeDevice
-                metricHistory = (metricHistory.filter { it.captured in (sample.captured-60_000)..sample.captured } + sample).takeLast(32)
+                metricHistory = metricHistory.append(sample.captured,sample)
                 metrics = sample
                 samplingError = null
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { if (session === target) samplingError = e.localizedMessage ?: "采样失败" }
-            delay(2500)
+            catch (e: Exception) {
+                if (session !== target) return
+                metricHistory = metricHistory.append(System.currentTimeMillis(),null)
+                samplingError = e.localizedMessage ?: "采样失败"
+            }
+            val focused = panelFocused.value
+            val wait = NativeDashboard.delayMillis(focused,(System.nanoTime()-started)/1_000_000)
+            if (focused) delay(wait)
+            else withTimeoutOrNull(wait) { panelFocused.first { it } }
         }
     }
 
