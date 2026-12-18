@@ -55,7 +55,7 @@ function paint(ctx, points, color, width, height) {
         prev = p
     }
     finish()
-    const tip = points.at(-1)
+    const tip = points[points.length-1]
     if (!tip) return
     ctx.fillStyle = color
     for (const radius of [5,2.8]) {
@@ -79,7 +79,7 @@ export function trend(canvas, key) {
         ctx.setTransform(ratio,0,0,ratio,0,0)
         const bounds = scale(history,key)
         const color = getComputedStyle(canvas).color
-        const latest = history.at(-1).time
+        const latest = history[history.length-1].time
         const span = Math.min(WINDOW_MS,Math.max(5000,latest-history[0].time))
         const target = new Map()
         const points = []
@@ -94,7 +94,7 @@ export function trend(canvas, key) {
             target.set(point.time,{x,y})
             last = point
         }
-        canvas.classList.toggle('no-data',bounds.min===null)
+        canvas.parentElement.classList.toggle('no-data',bounds.min===null)
         const duration = animate && !resize && previous.size && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 360 : 0
         previous = target
         const start = performance.now()

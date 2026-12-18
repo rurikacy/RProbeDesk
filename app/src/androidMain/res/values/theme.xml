@@ -9,7 +9,7 @@
     <color name="rpd_on_accent">#FAF8FF</color>
     <color name="rpd_selection">#F0EBFC</color>
     <bool name="rpd_light_bars">true</bool>
-    <style name="RProbeAppBase" parent="@android:style/Theme.Material.Light.NoActionBar" />
+    <style name="RProbeAppBase" parent="Theme.AppCompat.Light.NoActionBar" />
     <style name="RProbeDialogBase" parent="@android:style/Theme.Material.Light.Dialog.Alert" />
     <style name="RProbeApp" parent="RProbeAppBase">
         <item name="android:forceDarkAllowed">false</item>

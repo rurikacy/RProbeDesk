@@ -1,3 +1,5 @@
+export const mobile = /Android/i.test(navigator.userAgent)
+document.documentElement.classList.toggle('mobile',mobile)
 export const state = { prefs: {}, session: null, active: null, page: 'devices' }
 export const t = (zh, en) => state.prefs.language === 'en' ? en : zh
 export const deviceName = () => state.active?.label || state.active?.address || ''
@@ -70,12 +72,14 @@ export function button(label, onclick, iconName = '', className = '') {
 }
 export function action(label, fn, name, cls = '') {
     const b = button('',fn,name,'icon-btn ' + cls)
-    b.title = b.ariaLabel = label
+    b.title = label
+    b.setAttribute('aria-label',label)
     return b
 }
 export function toast(message, isError = false) {
     const item = el('div', {class:'notice' + (isError ? ' error' : ''), role:'status'}, String(message))
-    const parent = [...document.querySelectorAll('dialog[open]')].at(-1)
+    const dialogs = document.querySelectorAll('dialog[open]')
+    const parent = dialogs[dialogs.length-1]
     if (parent) parent.querySelector('header').after(item)
     else document.querySelector('#notices').append(item)
     item.onclick = () => item.remove()
@@ -115,6 +119,7 @@ export function segmented(values,current,change) {
         button(label,()=>change(id),'',id===current?'selected':'')))
 }
 export async function copy(text) {
-    await navigator.clipboard.writeText(text)
+    if (mobile) await call('copy',{text})
+    else await navigator.clipboard.writeText(text)
     toast(t('已复制到剪贴板','Copied to clipboard'))
 }

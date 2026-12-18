@@ -1,6 +1,6 @@
 [package]
 name = "rprobe-core"
-version = "1.4.0"
+version = "1.4.1"
 edition = "2021"
 license = "AGPL-3.0-only"
 publish = false
@@ -8,7 +8,17 @@ publish = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+mobile = ["dep:tauri", "dep:tauri-build"]
+
+[build-dependencies]
+tauri-build = { version = "2", optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+tauri = { version = "2", features = ["custom-protocol"], optional = true }
+
 [dependencies]
+serde_json = "1"
 jni = { version = "=0.21.1", default-features = false }
 flume = { version = "=0.12.0", default-features = false, features = ["select"] }
 mdns-sd = { version = "=0.22.0", default-features = false }

@@ -1,5 +1,5 @@
-import {state,call,t,deviceName,el,icon,button,action,toast,dialog,confirmAction,input,field,select,segmented} from './common.js'
-import {renderApps,renderFiles,resetWorkspaces,dropApk} from './workspaces.js'
+import {mobile,state,call,t,deviceName,el,icon,button,action,toast,dialog,confirmAction,input,field,select,segmented,copy} from './common.js'
+import {renderApps,renderFiles,resetWorkspaces,dropApk,backInFiles} from './workspaces.js'
 import {panel,scheduleMonitor} from './panel.js'
 import {shell,logs,resetTools,quickLog,logRunning,interruptLogs} from './tools.js'
 import {settings} from './settings.js'
@@ -10,13 +10,22 @@ const titles = {
     files:['文件','Files'],shell:['Shell','Shell'],logs:['日志','Logs'],settings:['设置','Settings']
 }
 const mode = matchMedia('(prefers-color-scheme: dark)')
+const compact = matchMedia('(max-width:759px), (max-height:500px)')
+let systemBarsDark
 let version, connecting, recovery, mirror = false
+let dialing
+const parked = new Set()
 let search = '', filter = {site:'',wifi:''}
 
 function applyPrefs(prefs) {
     state.prefs = prefs
     document.documentElement.lang = t('zh-CN','en')
-    document.documentElement.classList.toggle('dark',prefs.colorMode === 'dark' || (prefs.colorMode === 'system' && mode.matches))
+    const dark = prefs.colorMode === 'dark' || (prefs.colorMode === 'system' && mode.matches)
+    document.documentElement.classList.toggle('dark',dark)
+    if (mobile && dark !== systemBarsDark) {
+        systemBarsDark = dark
+        call('theme',{dark})
+    }
 }
 mode.onchange = () => applyPrefs(state.prefs)
 async function save(op, values) {
@@ -35,6 +44,11 @@ function reset() {
     resetWorkspaces()
 }
 async function disconnect() {
+    if (dialing) {
+        dialing.cancelled = true
+        await call('disconnect',{cancelAttempt:dialing.id})
+        return
+    }
     if (recovery) {
         const session = recovery
         recovery = connecting = null
@@ -44,18 +58,34 @@ async function disconnect() {
         return
     }
     if (!state.session) return
+    const id = state.session
     await call('disconnect')
+    if (mobile && recovery===id) recovery = connecting = null
     reset()
     render()
 }
+async function disconnectForImport() {
+    await disconnect()
+    if (mobile) {
+        await call('disconnect',{clearParked:true})
+        parked.clear()
+    }
+}
 
 function navigation() {
+    const phone = mobile && compact.matches
     const nav = $('nav')
     const oldSelection = $('aside button.selected')?.getBoundingClientRect()
     const caption = (zh,en) => el('small',{},t(zh,en))
     function link(key) {
-        const b = button(t(...titles[key]),()=>open(key),key==='files'?'folder':key,state.page===key?'selected':'ghost')
-        if (key === 'devices') b.append(el('span',{class:'counter'},state.prefs.devices.length))
+        const name = t(...titles[key])
+        const label = phone && key==='panel' ? t('面板','Panel') : name
+        const b = button(label,()=>open(key),key==='files'?'folder':key,state.page===key?'selected':'ghost')
+        if (mobile) {
+            b.setAttribute('aria-label',name)
+            if (state.page===key) b.setAttribute('aria-current','page')
+        }
+        if (key === 'devices' && !phone) b.append(el('span',{class:'counter'},state.prefs.devices.length))
         return b
     }
     const cast = button(mirror?t('关闭镜像','Stop mirror'):t('打开镜像','Open mirror'),async()=>{
@@ -70,11 +100,32 @@ function navigation() {
         if (!logRunning()) await quickLog()
     },'logs','ghost')
     cast.disabled = log.disabled = !state.session
+    const status = connecting ? (recovery?t('正在重连','Reconnecting'):t('正在连接','Connecting')) + ' · ' + connecting :
+        state.active ? deviceName() + (state.active.name ? '  ·  ' + state.active.address : '') : t('未连接设备','Disconnected')
+    const indicator = el('span',{class:'indicator '+(connecting?'busy':state.session?'online':'')})
+    const target = el('span',{class:'ellipsis',title:status},status)
+    const stop = state.session || recovery || dialing ?
+        action(dialing?t('取消连接','Cancel connection'):t('断开','Disconnect'),disconnect,'close','ghost') : null
+    if (phone) {
+        nav.replaceChildren(...['devices','panel','apps','files','shell','logs'].map(link))
+        $('#bottom').replaceChildren()
+        const preferences = link('settings')
+        for (const control of [preferences,cast]) {
+            control.setAttribute('aria-label',control.textContent)
+            control.replaceChildren(control.querySelector('svg'))
+            control.classList.add('icon-btn')
+        }
+        if (mirror) cast.classList.add('selected')
+        target.classList.add('grow')
+        $('#top').replaceChildren(el('img',{src:'icon.png',width:26,height:26,alt:'RProbeDesk'}),
+            indicator,target,stop || '',cast,preferences)
+        return
+    }
     nav.replaceChildren(
         caption('工作空间','Workspace'),link('devices'),link('panel'),caption('调试工具','Tools'),
         link('apps'),link('files'),link('shell'),link('logs'),el('hr'),caption('快捷访问','Shortcuts'),cast,log)
     $('#bottom').replaceChildren(link('settings'),
-        el('small',{class:'row'},icon('shell'),el('span',{},t('Windows 主控','Windows')),el('span',{},version)))
+        el('small',{class:'row'},icon('shell'),el('span',{},mobile?t('Android 主控','Android'):t('Windows 主控','Windows')),el('span',{},version)))
     const selected = $('aside button.selected')
     if (oldSelection && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const dy = oldSelection.top-selected.getBoundingClientRect().top
@@ -83,16 +134,14 @@ function navigation() {
             {transform:'none',opacity:1}
         ],{pseudoElement:'::before',duration:155,easing:'cubic-bezier(.2,.75,.2,1)'})
     }
-    const status = connecting ? (recovery?t('正在重连','Reconnecting'):t('正在连接','Connecting')) + ' · ' + connecting :
-        state.active ? deviceName() + (state.active.name ? '  ·  ' + state.active.address : '') : t('未连接设备','Disconnected')
     $('#top').replaceChildren(icon('monitor'),el('span',{class:'muted'},t('工作空间','Workspace')),icon('chevronRight'),
-        t(...titles[state.page]),el('div',{class:'grow'}),el('span',{class:'indicator '+(connecting?'busy':state.session?'online':'')}),
-        el('span',{class:'ellipsis',title:status},status),state.session || recovery ? action(t('断开','Disconnect'),disconnect,'close','ghost') : '')
+        t(...titles[state.page]),el('div',{class:'grow'}),indicator,target,stop || '')
 }
 function render() {
     navigation()
     const page = state.page
     const title = $('#title')
+    title.dataset.view = page
     title.inert = false
     title.replaceChildren(el('h1',{class:'grow'},t(...titles[page])))
     const previous = $('#page')
@@ -108,7 +157,7 @@ function render() {
         return
     }
     const view = {devices,panel,apps:renderApps,files:renderFiles,shell,logs,settings}[page]
-    view(root,title,{save,render,grouped,navigation,version,disconnect})
+    view(root,title,{save,render,grouped,navigation,version,disconnect:page==='settings'?disconnectForImport:disconnect})
 }
 
 function verify(info) {
@@ -135,24 +184,40 @@ async function connect(d) {
     if (connecting) return
     if (state.active?.id === d.id) return open('panel')
     if (state.session && !await confirmAction(t('切换设备','Switch device'),
-        t('将断开当前设备并停止采集和镜像。','This will disconnect the current device and stop logs and mirroring.'))) return
-    if (state.session) await disconnect()
+        mobile ? t('保留当前连接，停止当前任务、日志采集和镜像。','Keep the connection and stop current tasks, logging and mirroring.') :
+            t('将断开当前设备并停止采集和镜像。','This will disconnect the current device and stop logs and mirroring.'))) return
+    if (connecting) return
+    if (!mobile && state.session) await disconnect()
+    const session = state.session
+    const attempt = mobile ? {id:crypto.getRandomValues(new Uint32Array(3)).join('-')} : null
+    if (mobile) {
+        dialing = attempt
+        if (state.active) parked.add(state.active.id)
+        parked.delete(d.id)
+        reset()
+    }
     connecting = d.label
     render()
     let info
     try {
-        info = await call('connect',{id:d.id,address:d.ip,port:d.port,lastModel:d.model,deviceDigest:d.digest,verifiedEndpoint:d.verifiedEndpoint})
+        info = await call('connect',{session,attempt:attempt?.id,id:d.id,address:d.ip,port:d.port,lastModel:d.model,deviceDigest:d.digest,verifiedEndpoint:d.verifiedEndpoint})
+        if (attempt?.cancelled) return
         if (info.confirm || info.review) {
             const answer = await verify(info)
             if (!answer) return
             info = await call('confirm',answer)
         }
+        if (attempt?.cancelled) return
         await save('markConnected',{id:d.id,digest:info.deviceDigest || '',model:info.model,verifiedEndpoint:d.address})
+        if (attempt?.cancelled) return
         state.session = info.session
         state.active = state.prefs.devices.find(item=>item.id===d.id)
         state.page = 'panel'
         $('#scroll').scrollTop = 0
+    } catch (e) {
+        if (!attempt?.cancelled) throw e
     } finally {
+        dialing = null
         connecting = null
         if (info && !state.session) await call('disconnect',{session:info.session})
         render()
@@ -163,6 +228,7 @@ function deviceForm(d={}, pairing=false) {
     const ip = input(d.ip,'192.168.1.10')
     const port = input(d.port || (pairing?'':5555),'5555','number')
     const code = input('',t('仅配对时需要','Only for pairing'))
+    code.inputMode = 'numeric'
     code.maxLength = 6
     const name = input(d.name), site = input(d.site), wifi = input(d.wifi)
     const body = el('div',{class:'stack'},
@@ -236,15 +302,24 @@ function discover(preferredIp) {
 
 function deviceActions(d) {
     const active = state.active?.id === d.id
-    const edit = async () => {
-        if (active && !await confirmAction(t('编辑设备','Edit device'),t('编辑前需要断开此设备。','Disconnect this device before editing?'))) return
+    const connected = active || parked.has(d.id)
+    const release = async () => {
         if (active) await disconnect()
+        else if (parked.has(d.id)) {
+            await call('disconnect',{parked:d.id})
+            parked.delete(d.id)
+            render()
+        }
+    }
+    const edit = async () => {
+        if (connected && !await confirmAction(t('编辑设备','Edit device'),t('编辑前需要断开此设备。','Disconnect this device before editing?'))) return
+        await release()
         box.close()
         deviceForm(d)
     }
     const remove = async () => {
         if (!await confirmAction(t('移除设备','Remove device'),d.label+' · '+d.address)) return
-        if (active) await disconnect()
+        await release()
         await save('removeDevice',{id:d.id})
         box.close()
         render()
@@ -252,7 +327,8 @@ function deviceActions(d) {
     const box = dialog(d.label,el('div',{class:'stack'},
         el('code',{},d.address),d.model ? el('p',{},d.model) : null,
         el('p',{class:'muted'},d.last?t('上次连接  ','Last connected  ')+new Date(d.last).toLocaleString():t('尚未连接过','Never connected')),
-        button(t('复制地址','Copy address'),async()=>{await navigator.clipboard.writeText(d.address);box.close();toast(t('已复制','Copied'))},'copy'),
+        button(t('复制地址','Copy address'),()=>{box.close();return copy(d.address)},'copy'),
+        parked.has(d.id) ? button(t('断开','Disconnect'),async()=>{await release();box.close()},'close') : null,
         button(t('编辑','Edit'),edit,'edit'),button(t('移除','Remove'),remove,'trash','danger')))
 }
 function filterDialog() {
@@ -270,11 +346,11 @@ function dragRecord(event,list,index,move) {
     grip.setPointerCapture(event.pointerId)
     const area = $('#scroll'), start = area.scrollTop
     const {top,bottom} = area.getBoundingClientRect()
-    const visibleTop = $('.device-bar')?.getBoundingClientRect().bottom ?? top
+    const visibleTop = Math.max(top,$('.device-bar')?.getBoundingClientRect().bottom ?? top)
     const rows = [...list.children], row = rows[index]
     const boxes = rows.map(child=>child.getBoundingClientRect())
-    const active = boxes[index], first = boxes[0], last = boxes.at(-1)
-    const events = new AbortController(), options = {signal:events.signal}
+    const active = boxes[index], first = boxes[0], last = boxes[boxes.length-1]
+    const offsetRow = (item,dy) => {item.style.transform = dy ? 'translateY('+dy+'px)' : ''}
     let y = event.clientY, target = index, frame
     list.classList.add('reordering')
 
@@ -282,15 +358,14 @@ function dragRecord(event,list,index,move) {
     function position() {
         const delta = y-event.clientY + area.scrollTop-start
         const dy = Math.max(first.top-active.top,Math.min(delta,last.bottom-active.bottom))
-        row.style.translate = `0 ${dy}px`
+        offsetRow(row,dy)
         let next = index
         while (next+1<rows.length && active.bottom+dy > boxes[next+1].top+boxes[next+1].height/2) next++
         while (dy<0 && next>0 && active.top+dy < boxes[next-1].top+boxes[next-1].height/2) next--
         if (target===next) return
         target = next
         rows.forEach((child,i)=>{
-            if (i!==index) child.style.translate = i>index && i<=target ? `0 ${-active.height}px`
-                : i<index && i>=target ? `0 ${active.height}px` : ''
+            if (i!==index) offsetRow(child,i>index && i<=target ? -active.height : i<index && i>=target ? active.height : 0)
         })
     }
     function tick() {
@@ -303,7 +378,7 @@ function dragRecord(event,list,index,move) {
     }
     async function finish(e) {
         if (e?.pointerId!=null && e.pointerId!==event.pointerId) return
-        events.abort()
+        for (const [type,handler] of Object.entries(handlers)) window.removeEventListener(type,handler)
         cancelAnimationFrame(frame)
         if (grip.hasPointerCapture(event.pointerId)) grip.releasePointerCapture(event.pointerId)
         try {
@@ -313,31 +388,34 @@ function dragRecord(event,list,index,move) {
                 position()
             } else {
                 target = index
-                rows.forEach(child=>child.style.translate='')
+                rows.forEach(child=>offsetRow(child,0))
             }
             row.classList.remove('lifted')
             const offset = target>index ? boxes[target].bottom-active.bottom : boxes[target].top-active.top
-            row.style.translate = `0 ${offset}px`
-            const settled = Promise.allSettled(list.getAnimations({subtree:true})
-                .filter(a=>a.transitionProperty==='translate').map(a=>a.finished))
+            offsetRow(row,offset)
+            const settled = Promise.allSettled((list.getAnimations?.({subtree:true}) || [])
+                .filter(a=>a.transitionProperty==='transform').map(a=>a.finished))
             if (target===index) await settled
             else await move(index,target,settled)
         } finally {
-            rows.forEach(child=>child.style.translate='')
+            rows.forEach(child=>offsetRow(child,0))
             row.classList.remove('lifted')
             list.classList.remove('reordering')
         }
     }
-    window.addEventListener('pointermove',e=>{
+    function track(e) {
         if (e.pointerId!==event.pointerId) return
         y = e.clientY
         if (!frame && Math.abs(y-event.clientY)>=4) {
             row.classList.add('lifted')
             tick()
         }
-    },options)
-    for (const type of ['pointerup','pointercancel','lostpointercapture','blur','resize']) window.addEventListener(type,finish,options)
-    window.addEventListener('keydown',e=>{ if (e.key==='Escape') finish() },options)
+    }
+    // Older WebViews ignore the signal option of addEventListener.
+    const handlers = {pointermove:track,pointerup:finish,pointercancel:finish,lostpointercapture:finish,blur:finish,resize:finish,
+        keydown:e=>{if (e.key==='Escape') finish()}}
+    if (mobile) handlers['android-back'] = finish
+    for (const [type,handler] of Object.entries(handlers)) window.addEventListener(type,handler)
 }
 
 function grouped(items,key,op,draw) {
@@ -362,7 +440,7 @@ function grouped(items,key,op,draw) {
         }
         group.forEach((item,index)=>{
             const grip = action(t('拖动排序，也可用上下键','Drag to reorder or use arrow keys'),null,'grip','ghost grip')
-            const row = el('div',{class:'record'+(state.active?.id===item.id?' active':'')},grip,...draw(item))
+            const row = el('div',{class:'record'+(op==='reorderDevices' && state.active?.id===item.id?' active':'')},grip,...draw(item))
             grip.onkeydown = e => {
                 if (['ArrowUp','ArrowDown'].includes(e.key)) {
                     e.preventDefault()
@@ -400,14 +478,16 @@ function devices(root, title) {
         const parts = grouped(filtered,grouping==='none'?null:grouping,'reorderDevices',d=>{
             const active = state.active?.id === d.id
             const connectButton = active ? button(t('断开','Disconnect'),disconnect) :
-                button(connecting===d.label?t('连接中…','Connecting…'):t('连接','Connect'),()=>connect(d),'','selected')
+                button(connecting===d.label?t('连接中…','Connecting…'):parked.has(d.id)?t('切换','Switch'):t('连接','Connect'),()=>connect(d),'','selected')
             connectButton.disabled = !!connecting
+            const tags = ['site','wifi'].filter(key=>key!==grouping).map(key=>
+                d[key]?el('span',{class:'chip ellipsis '+key,title:d[key]},d[key]):null)
             return [
-                el('span',{class:'glyph'},icon('devices')),
+                !mobile && el('span',{class:'glyph'},icon('devices')),
                 el('div',{class:'grow',title:d.label},el('strong',{class:'ellipsis'},d.label),
-                    el('code',{class:'ellipsis'},d.name ? d.address : d.model || t('未命名','Unnamed'))),
-                ...['site','wifi'].filter(key=>key!==grouping).map(key=>el('div',{class:'meta'},
-                    d[key]?el('span',{class:'chip ellipsis '+key,title:d[key]},d[key]):null)),
+                    el('code',{class:'ellipsis'},d.name ? d.address : d.model || t('未命名','Unnamed')),
+                    mobile && tags.some(Boolean) && el('div',{class:'row device-tags'},...tags)),
+                ...(mobile ? [] : tags.map(tag=>el('div',{class:'meta'},tag))),
                 connectButton,action(t('更多','More'),()=>deviceActions(d),'more')]
         })
         list.replaceChildren(...parts)
@@ -422,11 +502,20 @@ function devices(root, title) {
     root.inert = title.inert = !!connecting
 }
 
+function updateParked(info) {
+    const ids = info?.parked || []
+    if (ids.length===parked.size && ids.every(id=>parked.has(id))) return false
+    parked.clear()
+    for (const id of ids) parked.add(id)
+    return true
+}
 async function status() {
     const id = state.session
-    if (!id || connecting) return
+    if ((!id && !parked.size) || connecting || (mobile && document.hidden)) return
     const info = await call('status')
-    if (id !== state.session) return
+    if (id !== state.session || connecting) return
+    if (mobile && (!id || info) && updateParked(info) && state.page==='devices') render()
+    if (!id) return
     if (!info) {
         await recover(id, state.active)
     } else if (mirror !== info.mirror) {
@@ -442,14 +531,22 @@ async function recover(id, device) {
     mirror = false
     resetWorkspaces()
     render()
-    for (const delay of [1000,3000,7000]) {
+    const delays = [1000,3000,7000]
+    for (let i=0; i<delays.length; i++) {
+        const delay = delays[i]
         await new Promise(done=>setTimeout(done,delay))
+        while (mobile && document.hidden && recovery===id) {
+            await new Promise(done=>document.addEventListener('visibilitychange',done,{once:true}))
+        }
         if (recovery!==id) return
         if (document.hidden) continue
         let info
         try {
             info = await call('reconnect',{session:id,rediscover:delay>1000})
-        } catch {continue}
+        } catch {
+            if (mobile && document.hidden) i--
+            continue
+        }
         if (recovery!==id) {
             await call('disconnect',{session:info.session})
             return
@@ -476,16 +573,36 @@ async function start() {
     version = await call('version')
     applyPrefs(await call('load'))
     const info = await call('status')
-    if (info) {
-        const active = state.prefs.devices.find(d=>d.id===info.id)
+    if (mobile) updateParked(info)
+    if (info?.session) {
+        const active = state.prefs.devices.find(d=>d.id===info.id && (!mobile || d.address===info.serial))
         if (info.confirm || info.review || !active) await call('disconnect',{session:info.session})
         else {state.active=active;state.session=info.session;mirror=info.mirror}
     }
     render()
-    await window.__TAURI__.event.listen('tauri://drag-drop',({payload})=>{
+    if (!mobile) await window.__TAURI__.event.listen('tauri://drag-drop',({payload})=>{
         if (state.page==='apps' && payload.paths.length===1) dropApk(payload.paths[0])
     })
     setInterval(status,2000)
+}
+if (mobile) {
+    document.addEventListener('visibilitychange',status)
+    // Android 11 can ship a WebView older than replaceChildren and inert.
+    if (!Element.prototype.replaceChildren) Object.defineProperty(Element.prototype,'replaceChildren',{
+        value(...nodes) {this.textContent = '';this.append(...nodes)}
+    })
+    if (!('inert' in HTMLElement.prototype)) Object.defineProperty(HTMLElement.prototype,'inert',{
+        set(value) {this.toggleAttribute('inert',value)}, get() {return this.hasAttribute('inert')}
+    })
+    compact.addEventListener('change',()=>{if (state.prefs.devices) navigation()})
+    window.addEventListener('android-back',()=>{
+        const modals = document.querySelectorAll('dialog[open]')
+        if (modals.length) return modals[modals.length-1].close()
+        if ($('.records.reordering')) return
+        if (state.page==='files' && backInFiles()) return
+        if (state.page!=='devices') return open('devices')
+        call('background')
+    })
 }
 window.onunhandledrejection = e => {e.preventDefault();toast(e.reason,true)}
 window.onerror = message => toast(message,true)

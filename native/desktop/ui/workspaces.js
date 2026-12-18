@@ -1,4 +1,4 @@
-import {state, call, t, deviceName, el, icon, button, action, confirmAction, dialog, toast, input, field, segmented, copy} from './common.js'
+import {mobile, state, call, t, deviceName, el, icon, button, action, confirmAction, dialog, toast, input, field, segmented, copy} from './common.js'
 
 let apps, files, prompt
 export function resetWorkspaces() {
@@ -9,12 +9,16 @@ export function resetWorkspaces() {
         toast(t('连接已结束，请核实原设备上的操作结果','Connection closed. Verify the result on the previous device.'),true)
     }
     apps = {list:null, catalog:{}, user:null, query:'', filter:'all'}
-    files = {list:null, dir:'/sdcard', recent:[]}
+    files = {list:null, dir:'/sdcard', recent:[], history:[]}
 }
 resetWorkspaces()
 
 async function request(page, op, data) {
-    const job = crypto.randomUUID()
+    // WebView origins without randomUUID still provide getRandomValues.
+    const job = crypto.randomUUID?.() ?? 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,key=>{
+        const n = crypto.getRandomValues(new Uint8Array(1))[0] & 15
+        return (key==='x' ? n : (n & 3) | 8).toString(16)
+    })
     const poll = async () => {
         try {
             const status = await call('files.progress',{job})
@@ -221,7 +225,7 @@ export function renderApps(root) {
         el('div',{class:'toolbar'},search,
             button(t('安装 APK','Install APK'),() => install(),'package','primary'),
             button(t('从链接安装','Install from URL'),fromUrl,'link'),
-            button(t('刷新','Refresh'),refresh,'refresh')),
+            button(t('刷新','Refresh'),refresh,'refresh','ws-refresh')),
         el('div',{class:'toolbar'},filters,el('span',{class:'grow'}),count),grid)
     root.append(message,panel)
     status(page,panel,message)
@@ -250,13 +254,28 @@ function bytes(size) {
     return (size / Math.pow(1024,i)).toFixed(1) + [' B',' KiB',' MiB',' GiB'][i]
 }
 
-async function readFiles(page, path) {
+async function readFiles(page, path, back = false) {
     const dir = path.replace(/\/+$/,'') || '/'
     const list = await call('files.list',{dir})
     if (page !== files) return
+    if (mobile && dir!==page.dir) {
+        if (!back) {
+            if (page.history[page.history.length-1]===dir) page.history.pop()
+            else page.history.push(page.dir)
+        }
+        if (state.page==='files') document.querySelector('#scroll').scrollTop = 0
+    }
     page.recent = [dir,...page.recent.filter(p => p !== dir)].slice(0,32)
     Object.assign(page,{list,dir})
     page.draw()
+}
+
+export function backInFiles() {
+    const page = files
+    if (!state.session || !page.history.length || page.busy) return false
+    const previous = page.history.pop()
+    task(page,t('读取目录…','Reading folder…'),() => readFiles(page,previous,true))
+    return true
 }
 
 function transfer(page, op, label, data = {}) {
@@ -304,7 +323,7 @@ export function renderFiles(root) {
     const panel = el('div',{class:'card stack ws-panel'},crumbs,
         el('div',{class:'toolbar'},up,button(t('转到路径','Go to path'),jump,'folder'),
             button(upload,() => transfer(page,'upload',upload),'upload','primary'),
-            button(t('刷新','Refresh'),() => browse(page.dir),'refresh'),el('span',{class:'grow'}),count),grid)
+            button(t('刷新','Refresh'),() => browse(page.dir),'refresh','ws-refresh'),el('span',{class:'grow'}),count),grid)
     root.append(message,panel)
     status(page,panel,message)
     page.draw = () => {
@@ -313,6 +332,7 @@ export function renderFiles(root) {
         const parts = page.dir.split('/').filter(Boolean)
         parts.forEach((part,i) => crumbs.append(icon('chevronRight'),
             button(part,() => browse('/' + parts.slice(0,i+1).join('/')),'','ghost')))
+        if (mobile) crumbs.scrollLeft = crumbs.scrollWidth
         if (!page.list) return
         count.textContent = page.list.length + t(' 项',' items')
         grid.replaceChildren(...page.list.map(item => fileRow(page,item,browse)))

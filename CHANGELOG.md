@@ -1,5 +1,27 @@
 # 发布记录 / Changelog
 
+## v1.4.1 · 2026-12-18
+
+### 中文
+
+- Windows x64 MSI 和 Android APK 同步更新至 1.4.1。Android 通用包和四个分架构包的版本码为 29。
+- Android 与 Windows 共用 Tauri 2 工作台。Windows 使用 Microsoft Edge WebView2，Android 使用系统 WebView。两端共用 Rust 核心处理设备身份核对、面板读数和日志。Kotlin 继续接入 Android 无线调试、镜像和系统文件选择器。
+- Android 窄屏采用底部导航，宽屏保留侧栏。布局会为系统栏、屏幕缺口和软键盘留出空间。在文件页可用系统返回键回到上一个目录。
+- Android 可同时保持多台设备的连接。切换时停止原工作区任务、日志采集和镜像，切回时复用仍然有效的连接。可从顶栏取消连接尝试。应用退到后台时暂停重连，返回前台后继续核对设备身份。
+- Android 的 Shell 页会在长命令执行期间更新输出。点「停止」可取消当前命令，最近收到的输出仍可查看和复制。
+- 日志页支持暂停显示、清屏和导出当前保留的筛选结果。在 Android 上，前台切页时保持采集，应用进入后台时停止采集，返回后可手动重新开始。
+
+### English
+
+- The Windows x64 MSI and Android APKs now ship as 1.4.1. The universal Android APK and four single-ABI packages use version code 29.
+- Android and Windows share the Tauri 2 workbench, running in Android System WebView and Microsoft Edge WebView2 respectively. Both use Rust for device identity checks, Dashboard readings and log processing. Kotlin integrates Android wireless debugging, screen mirroring and system document pickers.
+- Android uses bottom navigation on narrow screens and a sidebar on wider displays. The layout accounts for system bars, display cutouts and the on-screen keyboard. In Files, the Android Back button returns to the previous folder.
+- Android keeps multiple devices connected. Switching stops tasks, logging and mirroring on the previous device. Switching back reuses its connection if still active. The top bar lets you cancel a connection attempt. Automatic reconnection pauses in the background and resumes identity checks when the app returns to the foreground.
+- On Android, Shell displays output as it arrives. Select **Stop** to cancel a long-running command. You can still view and copy the latest output.
+- In Logs, pause the display, clear the view or export matching entries still in the buffer. On Android, capture continues across page changes while the app is in the foreground. Capture stops in the background and can be restarted manually.
+
+[发布说明与下载 / Release notes and downloads](https://github.com/rurikacy/RProbeDesk/releases/tag/v1.4.1) · [SHA-256](https://github.com/rurikacy/RProbeDesk/releases/download/v1.4.1/SHA256SUMS.txt)
+
 ## v1.4.0 · 2026-12-18
 
 ### 中文

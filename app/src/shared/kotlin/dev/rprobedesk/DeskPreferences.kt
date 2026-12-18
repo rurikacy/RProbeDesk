@@ -69,6 +69,10 @@ class DeskPreferences(private val dataDir: File) {
 
     internal fun isPanelGroupExpanded(group:String,defaultExpanded:Boolean) =
         snapshot.getProperty("panel.expanded.$group")?.toBooleanStrictOrNull() ?: defaultExpanded
+    internal val panelGroups get() = snapshot.stringPropertyNames()
+        .filter { it.startsWith("panel.expanded.") }
+        .associate { it.removePrefix("panel.expanded.") to snapshot.getProperty(it).toBoolean() }
+    internal val hasDavPassword get() = !snapshot.getProperty("dav.secret").isNullOrBlank()
     internal fun setPanelGroupExpanded(group:String,expanded:Boolean) = change {
         setProperty("panel.expanded.$group",expanded.toString())
     }

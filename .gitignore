@@ -27,3 +27,4 @@ Thumbs.db
 /.codegraph
 /native/target/
 /native/desktop/gen/
+/native/core/gen/

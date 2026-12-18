@@ -16,10 +16,12 @@ private val versionPattern = Regex("""[0-9]+\.[0-9]+\.[0-9]+""")
 internal fun newerRelease(current: String, location: String): String? {
     require(location.startsWith("$releases/tag/v")) { "无法识别发布版本" }
     val version = location.removePrefix("$releases/tag/v")
-    require(versionPattern.matches(version) && versionPattern.matches(current)) { "无法识别发布版本" }
-    val installed = current.split('.').map(String::toInt)
+    val base = current.replace(Regex("""-rc\.[0-9]+$"""), "")
+    require(versionPattern.matches(version) && versionPattern.matches(base)) { "无法识别发布版本" }
+    val installed = base.split('.').map(String::toInt)
     val available = version.split('.').map(String::toInt)
-    val difference = installed.indices.firstOrNull { installed[it] != available[it] } ?: return null
+    val difference = installed.indices.firstOrNull { installed[it] != available[it] }
+        ?: return version.takeIf { base != current }
     return version.takeIf { available[difference] > installed[difference] }
 }
 

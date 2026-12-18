@@ -1,5 +1,5 @@
 val nativeRoot = rootProject.file("native")
-val nativeSources = fileTree(nativeRoot) { include("Cargo.*", "core/Cargo.toml", "core/src/**") }
+val nativeSources = fileTree(nativeRoot) { include("Cargo.*", "core/Cargo.toml", "core/build.rs", "core/src/**") }
 val desktopResources = layout.buildDirectory.dir("generated/desktopResources")
 val androidLibraries = layout.buildDirectory.dir("generated/coreJniLibs")
 val cargoTarget = layout.buildDirectory.dir("cargo")
@@ -14,6 +14,21 @@ fun cargoBuild(task: String, target: String?, library: String, destination: Prov
     }
     inputs.property("rustCompiler", providers.exec { commandLine("rustc", "-vV") }.standardOutput.asText)
     if (ndkDriver != null) {
+        inputs.file(nativeRoot.resolve("core/tauri.conf.json"))
+        inputs.dir(nativeRoot.resolve("desktop/ui"))
+        val sources = layout.buildDirectory.dir("generated/tauri/${destination.get().asFile.name}").get().asFile
+        outputs.dir(sources)
+        environment("WRY_ANDROID_KOTLIN_FILES_OUT_DIR", sources)
+        environment("WRY_ANDROID_PACKAGE", "dev.rprobedesk")
+        environment("WRY_ANDROID_LIBRARY", "rprobe_core")
+        doFirst { sources.mkdirs() }
+        doLast {
+            val library = file(sources.resolve("tauri-library.txt").readText())
+            project.sync {
+                from(library.resolve("src/main/java"))
+                into(sources.resolve("runtime"))
+            }
+        }
         val ndk = providers.environmentVariable("ANDROID_NDK_HOME")
         inputs.property("ndkPath", ndk)
         inputs.file(ndk.map { file("$it/source.properties") })
@@ -22,7 +37,7 @@ fun cargoBuild(task: String, target: String?, library: String, destination: Prov
     workingDir(nativeRoot)
     environment("CARGO_TARGET_DIR", cargoTarget.get().asFile)
     val args = mutableListOf("cargo", "build", "--locked", "--release")
-    if (target != null) args.addAll(listOf("--target", target))
+    if (target != null) args.addAll(listOf("--target", target, "--features", "mobile"))
     commandLine(args)
     doFirst {
         if (ndkDriver != null && target != null) {
@@ -64,6 +79,8 @@ val abiBuilds = listOf(
         androidLibraries.map { it.dir(abi) }, driver)
 }
 tasks.matching { it.name.matches(Regex("merge.*JniLibFolders")) }.configureEach { dependsOn(abiBuilds) }
+tasks.matching { it.name.matches(Regex("compile.*KotlinAndroid|generate.*BuildConfig")) }
+    .configureEach { dependsOn(abiBuilds.first()) }
 
 val windowsTools = tasks.register<Exec>("stageWindowsTools") {
     val script = project.file("packaging/windows/stage-tools.ps1")

@@ -1,0 +1,15 @@
+{
+  "productName": "RProbeDesk",
+  "version": "1.4.1",
+  "identifier": "dev.rprobedesk",
+  "build": { "frontendDist": "../desktop/ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{ "title": "RProbeDesk" }],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-src 'none'",
+      "capabilities": [{ "identifier": "main", "windows": ["main"], "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"] }]
+    }
+  },
+  "bundle": { "icon": ["../../app/src/androidMain/res/mipmap-xxxhdpi/ic_rprobedesk.png"] }
+}

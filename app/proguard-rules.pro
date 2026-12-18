@@ -17,3 +17,10 @@
 -keep class io.github.muntashirakon.adb.AdbConnection { *; }
 -keep class org.conscrypt.** { *; }
 -keep class dev.rprobedesk.TransportFailure { *; }
+# Tauri and Wry look up the activity, WebView and plugin members by name.
+-keep class app.tauri.** { *; }
+-keep class dev.rprobedesk.AndroidPlugin { *; }
+-keep class dev.rprobedesk.TauriActivity { *; }
+-keep class dev.rprobedesk.WryActivity { *; }
+-keep class dev.rprobedesk.Ipc { *; }
+-keep class dev.rprobedesk.Rust** { *; }

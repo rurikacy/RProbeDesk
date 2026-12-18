@@ -1,4 +1,4 @@
-import {state,t,deviceName,el,button,icon,input,call,copy,toast} from './common.js'
+import {mobile,state,t,deviceName,el,button,icon,input,call,copy,toast} from './common.js'
 import {addSample,sampleDelay,trend,WINDOW_MS} from './trends.js'
 
 const labels = {
@@ -17,7 +17,8 @@ const labels = {
     '未知（无法读取系统调试状态）':'Unknown (debug status unavailable)','支持':'Supported','未知':'Unknown',
     '整机 CPU 不可读':'Unavailable','/proc/stat · 建立基线':'Collecting baseline'
 }
-const translate = key => Object.hasOwn(labels,key) ? t(key,labels[key]) : key
+const has = (obj,key) => Object.prototype.hasOwnProperty.call(obj,key)
+const translate = key => has(labels,key) ? t(key,labels[key]) : key
 
 function groups(sample,details) {
     const facts = sample.facts
@@ -89,7 +90,7 @@ export function panel(root,title,{save}) {
             if (path) toast(t('截图已保存','Screenshot saved') + ' · ' + path)
         } finally { screenshot.disabled = false }
     },'camera')
-    const mirror = button(t('打开镜像','Open mirror'),async()=>{
+    const mirror = button(mobile?t('打开镜像','Mirror'):t('打开镜像','Open mirror'),async()=>{
         mirror.disabled = true
         try { await call('mirror') } finally { mirror.disabled = false }
     },'monitor','primary')
@@ -150,7 +151,7 @@ export function panel(root,title,{save}) {
             const all = !search || match(name)
             const items = Object.entries(values).filter(([k,v])=>v && (all || match(k) || match(v)))
             if (!items.length) continue
-            const expanded = !!search || (state.prefs.panelGroups?.[name] ?? Object.hasOwn(base,name))
+            const expanded = !!search || (state.prefs.panelGroups?.[name] ?? has(base,name))
             const fields = el('div',{class:'facts'})
             const block = el('details',{open:expanded},el('summary',{},translate(name),
                 el('small',{class:'muted'},items.length)),fields)
@@ -162,7 +163,7 @@ export function panel(root,title,{save}) {
             if (expanded) rows()
             block.ontoggle = () => {
                 if (block.open) rows()
-                if (!search && block.isConnected && block.open !== (state.prefs.panelGroups?.[name] ?? Object.hasOwn(base,name))) {
+                if (!search && block.isConnected && block.open !== (state.prefs.panelGroups?.[name] ?? has(base,name))) {
                     save('settings',{panelGroup:name,expanded:block.open})
                 }
             }
@@ -209,6 +210,7 @@ export function panel(root,title,{save}) {
             time.className = 'danger'
         }
     }
-    if (history.length && Date.now()-history.at(-1).time < WINDOW_MS) m.view.draw(history.at(-1))
+    const latest = history[history.length-1]
+    if (latest && Date.now()-latest.time < WINDOW_MS) m.view.draw(latest)
     refresh.click()
 }

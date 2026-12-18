@@ -3,7 +3,10 @@ mod dashboard;
 mod discovery;
 mod log_stream;
 mod logcat;
+#[cfg(all(target_os = "android", feature = "mobile"))]
+mod mobile;
 mod monitor;
+pub mod panel;
 pub mod probe;
 mod runtime;
 mod session;

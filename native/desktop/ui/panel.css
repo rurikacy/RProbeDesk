@@ -23,7 +23,7 @@
 .chart small {font-size:11px}
 .plot {position:relative;margin-top:5px}
 .plot:before {content:"";position:absolute;left:2px;right:2px;top:50%;border-top:1px dashed var(--line)}
-.plot:has(.no-data):after {content:attr(data-empty);position:absolute;inset:0;display:grid;place-items:center;background:var(--surface);color:var(--muted)}
+.plot.no-data:after {content:attr(data-empty);position:absolute;inset:0;display:grid;place-items:center;background:var(--surface);color:var(--muted)}
 .plot canvas {position:relative;display:block;width:100%;height:clamp(52px,8vh,90px)}
 .panel-sections {gap:7px}
 .panel-sections summary {font-size:14px}

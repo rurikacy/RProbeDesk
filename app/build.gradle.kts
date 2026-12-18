@@ -8,7 +8,7 @@ plugins {
     id("org.jetbrains.compose.hot-reload")
 }
 
-val releaseVersion = "1.4.0"
+val releaseVersion = "1.4.1"
 // Compose 1.13 provides native MCP screenshots on desktop and requires AGP 9.1 on Android.
 val sharedComposeVersion = "1.11.1"
 val supportedAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
@@ -40,9 +40,17 @@ kotlin {
         }
         androidMain {
             kotlin.srcDir("src/shared/kotlin")
+            kotlin.srcDir(layout.buildDirectory.dir("generated/tauri/${developmentAbi ?: supportedAbis.first()}"))
             dependencies {
                 implementation("com.squareup.okhttp3:okhttp:4.12.0")
                 implementation("androidx.activity:activity-compose:1.10.1")
+                implementation("androidx.appcompat:appcompat:1.6.1")
+                implementation("androidx.webkit:webkit:1.12.1")
+                implementation("androidx.lifecycle:lifecycle-process:2.8.7")
+                implementation("com.fasterxml.jackson.core:jackson-databind:2.18.4")
+                implementation("com.fasterxml.jackson.datatype:jackson-datatype-json-org:2.18.4") {
+                    exclude(group = "org.json", module = "json")
+                }
                 implementation("com.github.MuntashirAkon:libadb-android:3.1.1")
                 implementation("org.conscrypt:conscrypt-android:2.5.3")
             }
@@ -102,12 +110,13 @@ tasks.matching { it.name in setOf("mergeDebugAndroidTestAssets", "generateDebugA
 
 android {
     namespace = "dev.rprobedesk"
+    buildFeatures { buildConfig = true }
     compileSdk = 35
     defaultConfig {
         applicationId = "dev.rprobedesk"
         minSdk = 30
         targetSdk = 35
-        versionCode = 27
+        versionCode = 29
         versionName = releaseVersion
         developmentAbi?.let { ndk.abiFilters.add(it) }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

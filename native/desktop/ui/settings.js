@@ -1,4 +1,4 @@
-import {state,call,t,el,icon,button,action,toast,confirmAction,input,field,segmented,toggle} from './common.js'
+import {mobile,state,call,t,el,icon,button,action,toast,confirmAction,input,field,segmented,toggle} from './common.js'
 
 export function settings(root,title,{save,render,version,disconnect}) {
     const p = state.prefs
@@ -63,9 +63,11 @@ export function settings(root,title,{save,render,version,disconnect}) {
             const tag = await call('checkUpdate')
             if (!tag) return toast(t('已是最新版本','Up to date'))
             if (!await confirmAction(t('发现新版本 ','Update available ')+tag,
-                t('下载并校验 Windows 安装包？','Download and verify the Windows installer?'))) return
+                mobile ? t('下载并校验 Android 安装包？','Download and verify the Android APK?') :
+                    t('下载并校验 Windows 安装包？','Download and verify the Windows installer?'))) return
             const path = await call('downloadUpdate',{version:tag})
-            if (path) toast(t('校验通过，请退出程序后运行安装包。','Verified. Exit the app before running the installer.')+'\n'+path)
+            if (path) toast(mobile ? t('校验通过，请按系统提示安装。','Verified. Follow the system prompts to install.') :
+                t('校验通过，请退出程序后运行安装包。','Verified. Exit the app before running the installer.')+'\n'+path)
         } finally {check.disabled=false}
     },'refresh')
     root.classList.add('settings')
@@ -73,13 +75,16 @@ export function settings(root,title,{save,render,version,disconnect}) {
         card(heading('settings','常规','General'),
             setting('language',t('语言','Language'),[['zh','简体中文'],['en','English']]),
             setting('colorMode',t('颜色模式','Appearance'),[['system',t('跟随系统','System')],['light',t('浅色','Light')],['dark',t('深色','Dark')]]),
-            setting('closeToTray',t('关闭窗口时','On close'),[[true,t('收起到托盘','Minimize to tray')],[false,t('退出程序','Quit')]])),
-        card(heading('folder','Windows 工具','Windows tools'),pathRow('adb'),pathRow('scrcpy')))
-    const sharing = el('div',{class:'stack'},
-        card(el('div',{class:'toolbar'},heading('bookmark','设备与收藏','Devices and favorites'),
+            !mobile && setting('closeToTray',t('关闭窗口时','On close'),[[true,t('收起到托盘','Minimize to tray')],[false,t('退出程序','Quit')]])),
+        !mobile && card(heading('folder','Windows 工具','Windows tools'),pathRow('adb'),pathRow('scrcpy')))
+    const transfer = card(el('div',{class:'toolbar'},heading('bookmark','设备与收藏','Devices and favorites'),
                 el('div',{class:'row'},button(t('导出到本地','Export to file'),()=>sync('syncExport'),'upload'),
                     button(t('从文件导入','Import from file'),()=>sync('syncImport'),'download'))),
-            el('p',{class:'muted'},t('同步设备、分组、顺序和 Shell 收藏。密码、密钥和工具路径仅保留在本机。','Sync devices, groups, order and Shell favorites. Passwords, keys and tool paths stay on this PC.'))),
+            el('p',{class:'muted'},mobile ?
+                t('同步设备、分组、顺序和 Shell 收藏。密码和密钥仅保留在本机。','Sync devices, groups, order and Shell favorites. Passwords and keys stay on this device.') :
+                t('同步设备、分组、顺序和 Shell 收藏。密码、密钥和工具路径仅保留在本机。','Sync devices, groups, order and Shell favorites. Passwords, keys and tool paths stay on this PC.')))
+    if (mobile) local.append(transfer)
+    const sharing = el('div',{class:'stack'},!mobile && transfer,
         card(heading('link','WebDAV 同步','WebDAV sync'),field(t('服务器地址','Server URL'),dav.server),
             el('div',{class:'grid2'},field(t('账号','Account'),dav.account),field(t('应用密码','App password'),dav.password),
                 field(t('目录','Directory'),dav.root),field(t('配置名称','Profile'),dav.profile)),
@@ -95,6 +100,6 @@ export function settings(root,title,{save,render,version,disconnect}) {
             el('img',{src:'icon.png',alt:'',width:42,height:42}),
             el('div',{class:'grow'},
                 el('div',{class:'row'},el('h2',{},'RProbeDesk'),el('span',{class:'chip'},version)),
-                el('p',{class:'muted'},'Rurikacy · GNU AGPL v3 · Windows x64')),
+                el('p',{class:'muted'},'Rurikacy · GNU AGPL v3 · '+(mobile?'Android':'Windows x64'))),
             check))
 }

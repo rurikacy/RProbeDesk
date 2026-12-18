@@ -6,5 +6,5 @@
     box-shadow:0 4px 14px #0002,0 1px 3px #0001;
 }
 @media (prefers-reduced-motion:no-preference) {
-    .records.reordering .record:not(.lifted) {transition:translate 145ms var(--ease)}
+    .records.reordering .record:not(.lifted) {transition:transform 145ms var(--ease)}
 }

@@ -3067,7 +3067,7 @@ dependencies = [
 
 [[package]]
 name = "rprobe-core"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "base64 0.22.1",
  "flume",
@@ -3075,14 +3075,17 @@ dependencies = [
  "libadb",
  "mdns-sd",
  "rustls",
+ "serde_json",
  "sha2 0.10.9",
+ "tauri",
+ "tauri-build",
  "tokio",
  "x509-cert",
 ]
 
 [[package]]
 name = "rprobedesk"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "base64 0.22.1",
  "rand 0.8.8",

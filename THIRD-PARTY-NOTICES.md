@@ -21,6 +21,7 @@ The Windows installer includes the resolved Cargo dependency notices and Rust st
 
 | 组件 / Component | 许可、作者及源码 / Terms, credits and source |
 | --- | --- |
+| Android WebView and native bridge | [Tauri](https://github.com/tauri-apps/tauri) and [Wry](https://github.com/tauri-apps/wry) under Apache-2.0 or MIT. Gradle includes the Android bindings from the versions pinned in [Cargo.lock](native/Cargo.lock). [Jackson Databind](https://github.com/FasterXML/jackson-databind) and the [Jackson JSON.org module](https://github.com/FasterXML/jackson-datatypes-misc) under Apache-2.0. |
 | Kotlin standard library and kotlinx.coroutines 1.10.2 | Apache License 2.0, JetBrains and contributors. [Kotlin](https://github.com/JetBrains/kotlin) · [Coroutines](https://github.com/Kotlin/kotlinx.coroutines/tree/1.10.2) |
 | Compose Multiplatform, Material and AndroidX dependencies | Apache License 2.0, JetBrains and the Android Open Source Project. The Android host includes Activity Compose 1.10.1. See the Gradle dependency reports below for platform-specific modules. [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) · [AndroidX](https://android.googlesource.com/platform/frameworks/support/) |
 | OkHttp 4.12.0 / Okio | Apache License 2.0, Square and contributors. [OkHttp](https://github.com/square/okhttp/tree/parent-4.12.0) · [Okio](https://github.com/square/okio) · [License](app/src/commonMain/composeResources/files/licenses/Apache-2.0.txt) |

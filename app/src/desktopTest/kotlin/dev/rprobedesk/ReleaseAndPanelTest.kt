@@ -21,6 +21,9 @@ class ReleaseAndPanelTest {
         assertEquals("1.10.0", newerRelease("1.9.9", tag + "1.10.0"))
         assertNull(newerRelease("1.1.1", tag + "1.1.0"))
         assertNull(newerRelease("1.1.1", tag + "1.1.1"))
+        assertEquals("1.4.1", newerRelease("1.4.1-rc.1", tag + "1.4.1"))
+        assertNull(newerRelease("1.4.1-rc.1", tag + "1.4.0"))
+        assertFails { newerRelease("1.4.1-rc.invalid", tag + "1.4.1") }
         assertFails { newerRelease("1.1.1", tag + "1.2.0-beta") }
         assertFails { newerRelease("1.1.1", "1.9.0") }
         val hash = "ab".repeat(32)

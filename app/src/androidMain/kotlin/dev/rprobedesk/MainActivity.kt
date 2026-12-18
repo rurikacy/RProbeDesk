@@ -19,22 +19,12 @@ import android.text.InputType
 import android.view.ContextThemeWrapper
 import android.widget.EditText
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.tappableElement
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.remember
+import androidx.activity.addCallback
 import androidx.core.view.WindowCompat
+import android.view.DragEvent
+import android.view.WindowInsets
+import android.webkit.WebView
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -47,7 +37,10 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
-class MainActivity : ComponentActivity() {
+class MainActivity : TauriActivity() {
+    internal lateinit var bridge: MobileBridge
+        private set
+    private var browser: WebView? = null
     private lateinit var host: AndroidHost
     private val connectivity by lazy { getSystemService(android.net.ConnectivityManager::class.java) }
     private val networkEvents = object : android.net.ConnectivityManager.NetworkCallback() {
@@ -58,40 +51,60 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         host = AndroidHost(this)
+        bridge = MobileBridge(this, host)
         window.setDecorFitsSystemWindows(false)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         window.isNavigationBarContrastEnforced = false
         window.isStatusBarContrastEnforced = false
-        setContent {
-            val prefs=remember { DeskPreferences(host.settingsDir) }
-            val systemDark=isSystemInDarkTheme()
-            val dark=prefs.colorMode.isDark(systemDark)
-            val tappable=WindowInsets.tappableElement
-            val density=LocalDensity.current
-            val direction=LocalLayoutDirection.current
-            // System navigation buttons can retain the launcher's icon colors, including on a side edge.
-            val buttonNavigation=tappable.getBottom(density)>0 ||
-                tappable.getLeft(density,direction)>0 || tappable.getRight(density,direction)>0
-            val navigationDark=if(buttonNavigation) systemDark else dark
-            val bars=remember { WindowCompat.getInsetsController(window,window.decorView) }
-            SideEffect {
-                host.dark=dark
-                bars.isAppearanceLightStatusBars=!dark
-                bars.isAppearanceLightNavigationBars=!navigationDark
-            }
-            val palette=if(dark) DarkDeskPalette else LightDeskPalette
-            val navigationBackground=when {
-                !buttonNavigation -> palette.background
-                systemDark -> DarkDeskPalette.surface
-                else -> LightDeskPalette.surface
-            }
-            Box(Modifier.fillMaxSize().background(navigationBackground).navigationBarsPadding()
-                .background(palette.surface).safeDrawingPadding()) {
-                DeskApp(host,prefs,dark)
+        val content = findViewById<android.view.View>(android.R.id.content)
+        content.setOnApplyWindowInsetsListener { view, insets ->
+            val area = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+            view.setPadding(area.left, area.top, area.right, area.bottom)
+            WindowInsets.CONSUMED
+        }
+        content.requestApplyInsets()
+        onBackPressedDispatcher.addCallback(this) {
+            browser?.evaluateJavascript("window.dispatchEvent(new Event('android-back'))", null)
+                ?: moveTaskToBack(true)
+        }
+    }
+
+    override fun onWebViewCreate(webView: WebView) {
+        super.onWebViewCreate(webView)
+        browser = webView
+        webView.settings.allowFileAccess = false
+        webView.settings.allowContentAccess = false
+        webView.setOnDragListener { _, drag ->
+            when (drag.action) {
+                DragEvent.ACTION_DRAG_STARTED -> drag.clipDescription?.let {
+                    it.hasMimeType("application/vnd.android.package-archive") || it.hasMimeType("application/octet-stream")
+                } == true
+                DragEvent.ACTION_DROP -> {
+                    val clip = drag.clipData ?: return@setOnDragListener false
+                    if (clip.itemCount != 1) return@setOnDragListener false
+                    val uri = clip.getItemAt(0).uri?.takeIf { it.scheme == "content" } ?: return@setOnDragListener false
+                    val permission = requestDragAndDropPermissions(drag) ?: return@setOnDragListener false
+                    val token = bridge.workspace.claimDrop(uri, permission)
+                    webView.evaluateJavascript("if(document.querySelector('[data-view=apps]')) import('./workspaces.js').then(m=>m.dropApk('$token'))", null)
+                    true
+                }
+                else -> false
             }
         }
     }
+
+    internal fun applyTheme(dark: Boolean) {
+        host.dark = dark
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+        findViewById<android.view.View>(android.R.id.content).setBackgroundColor(
+            if (dark) 0xff1b1b1b.toInt() else android.graphics.Color.WHITE
+        )
+    }
+
     override fun onStart() {
         super.onStart()
         connectivity.registerDefaultNetworkCallback(networkEvents)
@@ -106,6 +119,8 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
     override fun onDestroy() {
+        browser = null
+        bridge.close()
         host.dispose()
         super.onDestroy()
     }
@@ -283,6 +298,18 @@ internal class AndroidHost(private val activity: ComponentActivity) : HostBridge
             result.invokeOnCancellation { mainHandler.post { dialog.dismiss() } }
         }
     }
+    internal suspend fun confirm(title: String, message: String): Boolean = withContext(Dispatchers.Main.immediate) {
+        suspendCancellableCoroutine { result ->
+            val dialog = AlertDialog.Builder(dialogContext(), R.style.RProbeDialog)
+                .setTitle(uiMessage(title)).setMessage(uiMessage(message))
+                .setPositiveButton(tr("确定")) { _, _ -> if (result.isActive) result.resume(true) }
+                .setNegativeButton(tr("取消")) { _, _ -> if (result.isActive) result.resume(false) }
+                .setOnCancelListener { if (result.isActive) result.resume(false) }.show()
+            dialog.styleActions()
+            result.invokeOnCancellation { mainHandler.post { dialog.dismiss() } }
+        }
+    }
+
     fun dispose() {
         stopMirror()
         picked(null)
