@@ -1,5 +1,31 @@
 # 发布记录 / Changelog
 
+## v1.5.1 · 2026-12-24
+
+### 中文
+
+- **Android 虚拟键盘**。连接目标设备后，从「日志」右侧打开「虚拟键盘」，横屏使用键盘和触摸板，支持点击、拖动和滚动。优化了慢启动设备的连接重试和鼠标响应。目标系统需支持 UHID。
+- **全量日志导出**。在「开始采集」左侧点「导出全量日志」，即可保存目标设备当前所有可读的 logcat 缓冲区，无需提前采集。成功后会覆盖目标设备上的 `/sdcard/Download/logcat_full.txt`。分享前请检查敏感信息。
+- **Windows 镜像修复**。面板和快捷操作都会等待 scrcpy 窗口出现，再显示「关闭镜像」。启动超时会使用兼容参数重试，已有窗口会被唤回。
+- **Windows 安装与更新**。改用 x64 EXE 安装包。新版在设置中确认更新后会下载、校验并安装，再自动重启。
+
+**升级提示**
+
+- Windows 旧版 MSI 用户请先备份 `%LOCALAPPDATA%\RProbeDesk`，从托盘退出并卸载旧版，再手动运行 `RProbeDesk-1.5.1-windows-x64.exe`。需要 WebView2 Runtime。
+- Android 11 及以上只需下载 `RProbeDesk-1.5.1-android.apk`（版本码 30）。通用包包含 arm64-v8a、armeabi-v7a、x86_64 和 x86，可覆盖安装同签名的 1.4.1。
+
+### English
+
+- **Android virtual keyboard**. Open the keyboard next to Logs to control a connected device in landscape mode. The touchpad supports clicks, dragging and scrolling. Connection retries now accommodate slower targets, and pointer motion is more responsive. The target must support UHID.
+- **Full log export**. Select **Export all logs** beside **Start capture** to save all currently readable logcat buffers without starting a capture. A successful export replaces `/sdcard/Download/logcat_full.txt` on the target. Review the file for sensitive data before sharing.
+- **Windows mirroring**. Both launch buttons now wait for the scrcpy window, retry with compatible settings on timeout and bring an existing window to the front.
+- **Windows setup and updates**. Windows now ships as an x64 EXE. Once you confirm a future update in Settings, the app downloads and verifies the installer, installs the update and restarts.
+
+**Upgrading**
+
+- Windows MSI users should back up `%LOCALAPPDATA%\RProbeDesk`, quit from the tray, uninstall the MSI and run the EXE manually. WebView2 Runtime is required.
+- Android 11 and later use one universal APK (version code 30) for arm64-v8a, armeabi-v7a, x86_64 and x86. It can update 1.4.1 signed with the same certificate in place.
+
 ## v1.4.1 · 2026-12-18
 
 ### 中文

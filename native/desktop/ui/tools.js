@@ -170,6 +170,23 @@ export function logs(root,title,{navigation}) {
         box.scrollTop = log.follow ? box.scrollHeight : scroll
     }
     function controls() {
+        const full = button(t('导出全量日志','Export all logs'),async()=>{
+            if (capture!==log || log.exporting || !state.session) return
+            log.exporting = full.disabled = true
+            const path = '/sdcard/Download/logcat_full.txt'
+            try {
+                const command = `tmp=$(mktemp ${path}.XXXXXX) || exit 1
+trap 'rm -f "$tmp"' EXIT
+logcat -d -b all -v threadtime > "$tmp" && mv -f "$tmp" ${path}`
+                const {code,stderr} = await call('shell',{command})
+                if (code!==0) throw new Error(stderr.trim() || t('全量日志导出失败','Log export failed'))
+                toast(t('已导出到设备 ','Saved on device at ')+path)
+            } finally {
+                log.exporting = false
+                if (capture===log && root.isConnected) controls()
+            }
+        },'download')
+        full.disabled = !state.session || !!log.exporting
         const start = button(t('开始采集','Start capture'),quickLog,'play','primary')
         start.disabled = !state.session || log.busy
         const stop = button(t('停止采集','Stop'),async()=>{
@@ -192,7 +209,7 @@ export function logs(root,title,{navigation}) {
             const path = await call('logExport',{text})
             if (path) toast(path)
         },'download')
-        title.replaceChildren(el('h1',{class:'grow'},t('日志','Logs')),log.running?pause:'',log.running?stop:start,save)
+        title.replaceChildren(el('h1',{class:'grow'},t('日志','Logs')),full,log.running?pause:'',log.running?stop:start,save)
         buffers.inert = log.running
         navigation()
     }

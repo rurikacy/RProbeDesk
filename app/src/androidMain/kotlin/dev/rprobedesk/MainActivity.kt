@@ -115,6 +115,7 @@ class MainActivity : TauriActivity() {
         connectivity.unregisterNetworkCallback(networkEvents)
         host.discovery.stop()
         NativeCore.stopDiscovery()
+        host.stopKeyboard()
         host.stopMirror()
         super.onStop()
     }
@@ -148,6 +149,19 @@ internal class AndroidHost(private val activity: ComponentActivity) : HostBridge
     override val reducedMotion = MutableStateFlow(motionOff())
     override val mirrorActive = MutableStateFlow(false)
     private val adb = AndroidAdb(activity, ::readCode)
+    private var keyboard: KeyboardWindow? = null
+    fun startKeyboard(session: DeviceSession) {
+        check(session is AndroidSession)
+        if (keyboard != null || activity.isFinishing || !foreground.value) return
+        val window = KeyboardWindow(activity, session) { keyboard = null }
+        keyboard = window
+        try { window.show() } catch (failure: Exception) {
+            window.close()
+            throw failure
+        }
+    }
+    fun stopKeyboard() { keyboard?.close() }
+
     private var mirror: MirrorWindow? = null
     private var pending: CancellableContinuation<Uri?>? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -311,6 +325,7 @@ internal class AndroidHost(private val activity: ComponentActivity) : HostBridge
     }
 
     fun dispose() {
+        stopKeyboard()
         stopMirror()
         picked(null)
         resolver.unregisterContentObserver(observeMotion)

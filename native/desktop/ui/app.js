@@ -72,6 +72,25 @@ async function disconnectForImport() {
     }
 }
 
+let mirrorPending
+let mirrorRevision = 0
+async function changeMirror(stop = false) {
+    const id = state.session
+    if (!id || mirrorPending === id) return
+    mirrorPending = id
+    mirrorRevision++
+    try {
+        const active = await call(stop ? 'mirrorStop' : 'mirror')
+        if (state.session === id) mirror = !stop && active === true
+    } catch (error) {
+        if (state.session === id) toast(error,true)
+    } finally {
+        mirrorRevision++
+        if (mirrorPending === id) mirrorPending = null
+        if (state.session === id) navigation()
+    }
+}
+
 function navigation() {
     const phone = mobile && compact.matches
     const nav = $('nav')
@@ -88,18 +107,23 @@ function navigation() {
         if (key === 'devices' && !phone) b.append(el('span',{class:'counter'},state.prefs.devices.length))
         return b
     }
+    const keyboard = mobile ? button(t('虚拟键盘','Keyboard'), async () => {
+        keyboard.disabled = true
+        try { await call('keyboard') }
+        catch (error) { toast(error, true) }
+        finally { keyboard.disabled = !state.session }
+    }, 'keyboard', 'ghost') : null
+    if (keyboard) keyboard.disabled = !state.session
     const cast = button(mirror?t('关闭镜像','Stop mirror'):t('打开镜像','Open mirror'),async()=>{
         cast.disabled = true
-        try {
-            await call(mirror?'mirrorStop':'mirror')
-            mirror = !mirror
-        } finally { navigation() }
+        await changeMirror(mirror)
     },'monitor','ghost')
     const log = button(logRunning()?t('查看日志','View logs'):t('开始采集','Start logging'),async()=>{
         open('logs')
         if (!logRunning()) await quickLog()
     },'logs','ghost')
     cast.disabled = log.disabled = !state.session
+    if (mirrorPending === state.session) cast.disabled = true
     const status = connecting ? (recovery?t('正在重连','Reconnecting'):t('正在连接','Connecting')) + ' · ' + connecting :
         state.active ? deviceName() + (state.active.name ? '  ·  ' + state.active.address : '') : t('未连接设备','Disconnected')
     const indicator = el('span',{class:'indicator '+(connecting?'busy':state.session?'online':'')})
@@ -107,7 +131,7 @@ function navigation() {
     const stop = state.session || recovery || dialing ?
         action(dialing?t('取消连接','Cancel connection'):t('断开','Disconnect'),disconnect,'close','ghost') : null
     if (phone) {
-        nav.replaceChildren(...['devices','panel','apps','files','shell','logs'].map(link))
+        nav.replaceChildren(...['devices','panel','apps','files','shell','logs'].map(link),keyboard)
         $('#bottom').replaceChildren()
         const preferences = link('settings')
         for (const control of [preferences,cast]) {
@@ -123,7 +147,7 @@ function navigation() {
     }
     nav.replaceChildren(
         caption('工作空间','Workspace'),link('devices'),link('panel'),caption('调试工具','Tools'),
-        link('apps'),link('files'),link('shell'),link('logs'),el('hr'),caption('快捷访问','Shortcuts'),cast,log)
+        link('apps'),link('files'),link('shell'),link('logs'),...(mobile ? [keyboard] : []),el('hr'),caption('快捷访问','Shortcuts'),cast,log)
     $('#bottom').replaceChildren(link('settings'),
         el('small',{class:'row'},icon('shell'),el('span',{},mobile?t('Android 主控','Android'):t('Windows 主控','Windows')),el('span',{},version)))
     const selected = $('aside button.selected')
@@ -157,7 +181,7 @@ function render() {
         return
     }
     const view = {devices,panel,apps:renderApps,files:renderFiles,shell,logs,settings}[page]
-    view(root,title,{save,render,grouped,navigation,version,disconnect:page==='settings'?disconnectForImport:disconnect})
+    view(root,title,{save,render,grouped,navigation,changeMirror,version,disconnect:page==='settings'?disconnectForImport:disconnect})
 }
 
 function verify(info) {
@@ -353,6 +377,14 @@ function dragRecord(event,list,index,move) {
     const offsetRow = (item,dy) => {item.style.transform = dy ? 'translateY('+dy+'px)' : ''}
     let y = event.clientY, target = index, frame
     list.classList.add('reordering')
+    let hold
+    if (mobile) {
+        hold = setTimeout(()=>{
+            hold = null
+            if (!list.isConnected) return finish()
+            row.classList.add('lifted')
+        },450)
+    }
 
     // Use the original midpoints, never the animated positions of the neighbours.
     function position() {
@@ -378,6 +410,7 @@ function dragRecord(event,list,index,move) {
     }
     async function finish(e) {
         if (e?.pointerId!=null && e.pointerId!==event.pointerId) return
+        if (hold) clearTimeout(hold)
         for (const [type,handler] of Object.entries(handlers)) window.removeEventListener(type,handler)
         cancelAnimationFrame(frame)
         if (grip.hasPointerCapture(event.pointerId)) grip.releasePointerCapture(event.pointerId)
@@ -405,6 +438,10 @@ function dragRecord(event,list,index,move) {
     }
     function track(e) {
         if (e.pointerId!==event.pointerId) return
+        if (hold) {
+            if (Math.hypot(e.clientX-event.clientX,e.clientY-event.clientY)>8) finish()
+            return
+        }
         y = e.clientY
         if (!frame && Math.abs(y-event.clientY)>=4) {
             row.classList.add('lifted')
@@ -414,7 +451,10 @@ function dragRecord(event,list,index,move) {
     // Older WebViews ignore the signal option of addEventListener.
     const handlers = {pointermove:track,pointerup:finish,pointercancel:finish,lostpointercapture:finish,blur:finish,resize:finish,
         keydown:e=>{if (e.key==='Escape') finish()}}
-    if (mobile) handlers['android-back'] = finish
+    if (mobile) {
+        handlers['android-back'] = finish
+        handlers.pointerdown = e=>{if (e.pointerId!==event.pointerId) finish()}
+    }
     for (const [type,handler] of Object.entries(handlers)) window.addEventListener(type,handler)
 }
 
@@ -439,7 +479,8 @@ function grouped(items,key,op,draw) {
             } finally { list.inert = false }
         }
         group.forEach((item,index)=>{
-            const grip = action(t('拖动排序，也可用上下键','Drag to reorder or use arrow keys'),null,'grip','ghost grip')
+            const grip = action(mobile ? t('长按后拖动排序','Hold to reorder') :
+                t('拖动排序，也可用上下键','Drag to reorder or use arrow keys'),null,'grip','ghost grip')
             const row = el('div',{class:'record'+(op==='reorderDevices' && state.active?.id===item.id?' active':'')},grip,...draw(item))
             grip.onkeydown = e => {
                 if (['ArrowUp','ArrowDown'].includes(e.key)) {
@@ -448,6 +489,13 @@ function grouped(items,key,op,draw) {
                 }
             }
             grip.onpointerdown = e=>dragRecord(e,list,index,move)
+            if (mobile) {
+                // WebView decides touch-action at touchstart. Block scrolling only after the hold.
+                grip.addEventListener('touchmove',e=>{
+                    if (row.classList.contains('lifted') && e.cancelable) e.preventDefault()
+                },{passive:false})
+                grip.oncontextmenu = e=>e.preventDefault()
+            }
             list.append(row)
         })
         const header = key ? el('div',{class:'row group-title'},icon('bookmark'),el('b',{},name || t('未设置','Unassigned')),
@@ -511,6 +559,7 @@ function updateParked(info) {
 }
 async function status() {
     const id = state.session
+    const revision = mirrorRevision
     if ((!id && !parked.size) || connecting || (mobile && document.hidden)) return
     const info = await call('status')
     if (id !== state.session || connecting) return
@@ -518,7 +567,7 @@ async function status() {
     if (!id) return
     if (!info) {
         await recover(id, state.active)
-    } else if (mirror !== info.mirror) {
+    } else if (revision === mirrorRevision && mirrorPending !== id && mirror !== info.mirror) {
         mirror = info.mirror
         navigation()
     }

@@ -3,21 +3,21 @@
   <h1>RProbeDesk</h1>
   <p>Debug Android devices over Wi-Fi from a PC, phone or tablet. Install builds, control the screen and collect logs.</p>
   <p>
-    <img alt="Published release 1.4.1" src="https://img.shields.io/badge/RProbeDesk-1.4.1-62509C" />
+    <img alt="Published release 1.5.1" src="https://img.shields.io/badge/RProbeDesk-1.5.1-62509C" />
     <img alt="Windows · Rust + Tauri 2 + WebView2" src="https://img.shields.io/badge/Windows-Rust_%2B_Tauri_2_%2B_WebView2-246A87" />
     <img alt="Android · Rust + Tauri 2 + WebView" src="https://img.shields.io/badge/Android-Rust_%2B_Tauri_2_%2B_WebView-28795D" />
     <img alt="Windows x64 and Android 11+" src="https://img.shields.io/badge/Platform-Windows_x64_%2F_Android_11%2B-7856C7" />
     <img alt="GNU AGPL v3" src="https://img.shields.io/badge/License-AGPL_v3-0F766E" />
   </p>
   <p>by <a href="https://github.com/rurikacy">Rurikacy</a> · <a href="README.md">简体中文</a></p>
-  <p><a href="https://github.com/rurikacy/RProbeDesk/releases/tag/v1.4.1">Download</a> · <a href="#screenshots">Screenshots</a> · <a href="#quick-start">Quick start</a> · <a href="#build">Build from source</a> · <a href="SUPPORT.md">Support</a></p>
+  <p><a href="https://github.com/rurikacy/RProbeDesk/releases/tag/v1.5.1">Download</a> · <a href="#screenshots">Screenshots</a> · <a href="#quick-start">Quick start</a> · <a href="#build">Build from source</a> · <a href="SUPPORT.md">Support</a></p>
 </div>
 
 ---
 
 ## 📖 About
 
-**RProbeDesk 1.4.1** shares a Rust core and a Tauri 2 interface across Windows and Android. The workbench runs in Microsoft Edge WebView2 on Windows and Android System WebView on phones and tablets. Android uses bottom navigation on narrow screens and a sidebar on wider displays. [Changelog](CHANGELOG.md)
+**RProbeDesk 1.5.1** shares a Rust core and a Tauri 2 interface across Windows and Android. The workbench runs in Microsoft Edge WebView2 on Windows and Android System WebView on phones and tablets. Android uses bottom navigation on narrow screens and a sidebar on wider displays. [Changelog](CHANGELOG.md)
 
 RProbeDesk is for people who develop, test or maintain Android devices. Install it on a Windows PC or an Android phone or tablet. This is your **host**. Enable wireless debugging on the Android device you want to work on, then pair and connect. You can now control that device’s screen, install an app, transfer files or run a command. The host sends these requests directly to the target over the local network using the Android Debug Bridge (ADB).
 
@@ -75,30 +75,31 @@ The screenshots use a separate set of demo data.
 | Files | Browse folders with breadcrumbs, jump to a path, upload or download files, and move files within the same target volume. Confirm before overwriting a file. |
 | Shell | Run commands on the current device, check exit codes and copy the output. Group favorites by tag and drag to reorder them. On Android, follow the output of a long-running command and select **Stop** to cancel it. |
 | Mirror | Control the target in a separate scrcpy window on Windows or in the built-in Android mirror. Tap, drag, enter text or send keys as the picture follows the target’s rotation. |
-| Logs | Choose logcat buffers and filter color-coded entries by level, tag, PID or keyword. Follow the latest entries, pause the display, clear the view or export the matching entries still in the buffer. |
+| Logs | Choose logcat buffers and filter color-coded entries by level, tag, PID or keyword. Follow the latest entries, pause the display, clear the view or export the matching entries still in the buffer. Export all logs saves all readable buffers to `/sdcard/Download/logcat_full.txt` on the target, replacing any previous export. |
+| Virtual keyboard | Use a landscape keyboard and touchpad on Android to control a target with UHID support. |
 | Settings | Choose the language and appearance. Sync device records, tags, the grouping mode, the full device order, and Shell favorites in their saved order using a local file or WebDAV. Review the record counts before confirming a file import that replaces local records. On Windows, configure adb and scrcpy paths and choose whether closing the window exits or minimizes to the tray. |
 
 <a id="quick-start"></a>
 
 ## 📥 Quick start
 
-Choose the installer for the **host** you will use to control the target. On the target, enable built-in wireless debugging or ADB over TCP. [Download v1.4.1](https://github.com/rurikacy/RProbeDesk/releases/tag/v1.4.1)
+Choose the installer for the **host** you will use to control the target. On the target, enable built-in wireless debugging or ADB over TCP. [Download v1.5.1](https://github.com/rurikacy/RProbeDesk/releases/tag/v1.5.1)
 
 | Host | Installer | Requirements |
 | --- | --- | --- |
-| Windows x64 | [RProbeDesk-1.4.1-windows-x64.msi](https://github.com/rurikacy/RProbeDesk/releases/download/v1.4.1/RProbeDesk-1.4.1-windows-x64.msi) | Requires Microsoft Edge WebView2 Runtime. The MSI bundles ADB, scrcpy 3.3.4 and its matching server. You can override tool paths in Settings. |
-| Android 11 or later | [RProbeDesk-1.4.1-android.apk](https://github.com/rurikacy/RProbeDesk/releases/download/v1.4.1/RProbeDesk-1.4.1-android.apk) | The recommended universal APK includes the ADB client and mirror components. Keep Android System WebView enabled. |
+| Windows x64 | [RProbeDesk-1.5.1-windows-x64.exe](https://github.com/rurikacy/RProbeDesk/releases/download/v1.5.1/RProbeDesk-1.5.1-windows-x64.exe) | Requires Microsoft Edge WebView2 Runtime. The EXE bundles ADB, scrcpy 3.3.4 and its matching server. You can override tool paths in Settings. |
+| Android 11 or later | [RProbeDesk-1.5.1-android.apk](https://github.com/rurikacy/RProbeDesk/releases/download/v1.5.1/RProbeDesk-1.5.1-android.apk) | The recommended universal APK includes the ADB client and mirror components. Keep Android System WebView enabled. |
 
-For a smaller download, choose the APK that matches the CPU architecture of your Android host. [arm64-v8a](https://github.com/rurikacy/RProbeDesk/releases/download/v1.4.1/RProbeDesk-1.4.1-android-arm64-v8a.apk) · [armeabi-v7a](https://github.com/rurikacy/RProbeDesk/releases/download/v1.4.1/RProbeDesk-1.4.1-android-armeabi-v7a.apk) · [x86_64](https://github.com/rurikacy/RProbeDesk/releases/download/v1.4.1/RProbeDesk-1.4.1-android-x86_64.apk) · [x86](https://github.com/rurikacy/RProbeDesk/releases/download/v1.4.1/RProbeDesk-1.4.1-android-x86.apk)
+The universal APK supports arm64-v8a, armeabi-v7a, x86_64 and x86.
 
-To verify the download, run `Get-FileHash -Algorithm SHA256 .\RProbeDesk-1.4.1-windows-x64.msi` in PowerShell and compare the result with [SHA256SUMS.txt](https://github.com/rurikacy/RProbeDesk/releases/download/v1.4.1/SHA256SUMS.txt) on the same release page. Substitute the APK filename to check the Android package.
+To verify the download, run `Get-FileHash -Algorithm SHA256 .\RProbeDesk-1.5.1-windows-x64.exe` in PowerShell and compare the result with [SHA256SUMS.txt](https://github.com/rurikacy/RProbeDesk/releases/download/v1.5.1/SHA256SUMS.txt) on the same release page. Substitute the APK filename to check the Android package.
 
 1. Put the host and target on the same local network with direct connectivity. Enable **Wireless debugging** in the target’s developer options or use an ADB TCP port already enabled on the target.
 2. Open **Devices → Discover devices** on the host and select **Connect** beside a connection service. For classic TCP debugging, open **Devices → Pair**, enter the target’s IP and port (often 5555), leave the pairing code blank and connect. Approve the USB debugging prompt on the target if it appears.
 3. If the target requires a six-digit code, open **Pair device with pairing code** on the target. Choose the discovered pairing service on the host or enter the pairing port and code from that dialog. After pairing, return to the main wireless debugging screen and use its **connection port** to add or connect the device. When the host first asks to verify the target, enter the eight digits shown in the target’s notification.
 4. Open **Dashboard** to see live readings. If the port changes after a network switch or wireless debugging restart, rediscover the device or edit the saved address. [Android wireless debugging guide](https://developer.android.com/tools/adb#wireless)
 
-**Upgrading to 1.4.1.** On Windows, exit RProbeDesk from the system tray before running the new MSI. The app reads device records, Shell favorites and settings from the same location. The Android APK uses `versionCode 29`. In-place upgrades require the same signing certificate. If the certificates differ, export your devices and favorites before uninstalling the old app.
+**Upgrading to 1.5.1.** Back up `%LOCALAPPDATA%\RProbeDesk`, quit from the tray and uninstall the old MSI before running the EXE. The app reads device records, Shell favorites and settings from the same location. The Android APK uses `versionCode 30`. In-place upgrades require the same signing certificate. If the certificates differ, export your devices and favorites before uninstalling the old app.
 - **Switch devices on Android.** Keep several devices connected and select **Switch** in Devices to return to one of them. Switching stops tasks, log capture and mirroring on the previous device but keeps its connection open. To close an inactive connection, select **More → Disconnect** for that device. Use the close button in the top bar to cancel a connection attempt.
 ## 🧭 Everyday use
 
@@ -114,21 +115,21 @@ To verify the download, run `Get-FileHash -Algorithm SHA256 .\RProbeDesk-1.4.1-w
 
 ## 🔧 Build and test
 
-### Windows 1.4.1 (Rust and Tauri)
+### Windows 1.5.1 (Rust and Tauri)
 
-The desktop app lives in `native/desktop/` and the shared Rust core in `native/core/`. Install stable Rust, Cargo, a Windows x64 C toolchain and WiX 3.x. The `:app:stageCatalog` task uses JDK 17, Android SDK Platform 35 and Build Tools solely to generate `rprobe-catalog.jar`, the helper that reads app details on the target. Run these commands from the repository root, replacing the sample WiX path with the directory containing `candle.exe` and `light.exe`.
+The desktop app lives in `native/desktop/` and the shared Rust core in `native/core/`. Install stable Rust, Cargo, a Windows x64 C toolchain and NSIS. The `:app:stageCatalog` task uses JDK 17, Android SDK Platform 35 and Build Tools solely to generate `rprobe-catalog.jar`, the helper that reads app details on the target. Run these commands from the repository root. Pass the NSIS directory with `-NsisDir` when `makensis.exe` is not on `PATH`.
 
 ```powershell
 .\gradlew.bat :app:stageCatalog
 cargo test --locked --manifest-path native/Cargo.toml --workspace
-.\native\desktop\build.ps1 -WixDir "C:\Tools\WiX3"
+.\native\desktop\build.ps1 -NsisDir "C:\Tools\NSIS"
 ```
 
 For a GNU + LLD toolchain without `windres`, run the build command first with `-Zig "C:\Tools\zig\zig.exe"` appended. Then run `$env:Path = "$PWD\build\zig-rc;$env:Path"` before the test command above.
 
-The installer is `dist/1.4.1/RProbeDesk-1.4.1-windows-x64.msi`. The app requires Microsoft Edge WebView2 Runtime. Before upgrading, exit the old version from the system tray. The MSI reuses the installation directory. Devices, favorites and settings continue to load from `%LOCALAPPDATA%\RProbeDesk\desk.properties`.
+The EXE in `dist/1.5.1/` requires WebView2 Runtime and defaults to `%LOCALAPPDATA%\Programs\RProbeDesk`. Old MSI clients only download MSI files. Back up `%LOCALAPPDATA%\RProbeDesk`, quit from the tray and uninstall the MSI before running the EXE once. Subsequent updates from Settings download, verify, install and restart after confirmation. Publish the EXE and `SHA256SUMS.txt` together on the matching GitHub release.
 
-### Android 1.4.1 and the original Kotlin/Compose desktop app
+### Android 1.5.1 and the original Kotlin/Compose desktop app
 
 Android and Windows share the HTML, CSS and JavaScript in `native/desktop/ui/`. The Rust code in `native/core/` verifies device identity, parses Dashboard readings and processes logs. Gradle enables the Rust `mobile` feature, generates the Tauri and Wry Android bindings and embeds the UI assets in the native library for each architecture. Kotlin calls Rust through JNI and integrates Android wireless debugging, screen mirroring, system document pickers and existing preferences.
 
@@ -148,7 +149,7 @@ On a Windows x64 development machine, install JDK 17, Android SDK Platform 35 an
 .\gradlew.bat :app:packageDistributionForCurrentOS # Legacy Compose MSI
 ```
 
-Find the MSI in `app/build/compose/binaries/main/msi/` and the debug APK in `app/build/outputs/apk/debug/`. Run `.\gradlew.bat :app:assembleRelease -PrprobeAbiApks=true` to build one universal APK and four single-ABI APKs. Release builds use R8 and resource shrinking by default. Signing reads `RPROBE_KEYSTORE` and `RPROBE_STORE_PASSWORD`, with optional `RPROBE_KEY_ALIAS` and `RPROBE_KEY_PASSWORD` overrides. Android requires the same signing identity for in-place upgrades.
+Find the MSI in `app/build/compose/binaries/main/msi/` and the debug APK in `app/build/outputs/apk/debug/`. Run `.\gradlew.bat :app:assembleRelease` to build the universal APK. Release builds use R8 and resource shrinking by default. Signing reads `RPROBE_KEYSTORE` and `RPROBE_STORE_PASSWORD`, with optional `RPROBE_KEY_ALIAS` and `RPROBE_KEY_PASSWORD` overrides. Android requires the same signing identity for in-place upgrades.
 
 The legacy Compose UI lives in `app/src/shared/kotlin/`. Platform adapters live in `app/src/desktopMain/` and `app/src/androidMain/`. Tests using live ADB require an explicitly selected lab emulator. Build the fixture with `.\gradlew.bat :qa:fixture:assembleDebug`. [Architecture and acceptance results](docs/architecture-1.2.2.md) · [Discovery, reconnection and transfer measurements](docs/architecture-1.2.3.md#发布前复验) · [Android wireless debugging tests](qa/android-wireless/README.md) · [Windows mirror tests](qa/windows-mirror/README.md) · [Windows Rust simulated-device tests](qa/windows-rust/README.md)
 

@@ -59,6 +59,7 @@ internal class MobileDevice(val host: AndroidHost, val prefs: DeskPreferences) :
         current = null
         if (keep && old.alive && old.review == null) parked[old.device.id] = old
         else old.release()
+        host.stopKeyboard()
         host.stopMirror()
         onDisconnect()
     }
@@ -203,7 +204,7 @@ internal class MobileDevice(val host: AndroidHost, val prefs: DeskPreferences) :
     }
 
     private suspend fun screenshot(link: Link): String? {
-        val output = host.pickSave("RProbeDesk-${System.currentTimeMillis()}.png") ?: return null
+        val output = host.pickSave("RProbeDesk_${System.currentTimeMillis()}.png") ?: return null
         check(current === link) { "设备会话已关闭" }
         return withContext(Dispatchers.IO) {
             val file = File.createTempFile("screenshot-", ".png", host.cacheDir)
@@ -264,6 +265,7 @@ internal class MobileDevice(val host: AndroidHost, val prefs: DeskPreferences) :
                 null
             }
             "status" -> status(data)
+            "keyboard" -> { host.startKeyboard(requireSession(data)); true }
             "mirror" -> { host.startMirror(requireSession(data)); true }
             "mirrorStop" -> { requireSession(data); host.stopMirror(); null }
             "screenshot" -> screenshot(selected(data))

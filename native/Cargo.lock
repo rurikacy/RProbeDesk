@@ -3067,7 +3067,7 @@ dependencies = [
 
 [[package]]
 name = "rprobe-core"
-version = "1.4.1"
+version = "1.5.1"
 dependencies = [
  "base64 0.22.1",
  "flume",
@@ -3085,7 +3085,7 @@ dependencies = [
 
 [[package]]
 name = "rprobedesk"
-version = "1.4.1"
+version = "1.5.1"
 dependencies = [
  "base64 0.22.1",
  "rand 0.8.8",

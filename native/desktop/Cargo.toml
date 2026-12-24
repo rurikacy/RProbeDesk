@@ -1,6 +1,6 @@
 [package]
 name = "rprobedesk"
-version = "1.4.1"
+version = "1.5.1"
 edition = "2021"
 authors = ["Rurikacy"]
 license = "AGPL-3.0-only"
@@ -27,4 +27,4 @@ rfd = "0.16"
 tempfile = "3"
 uuid = { version = "1", features = ["v4"] }
 zip = { version = "6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Registry", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Registry", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_UI_WindowsAndMessaging"] }

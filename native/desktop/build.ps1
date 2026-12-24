@@ -1,4 +1,4 @@
-param([string]$WixDir, [string]$Zig)
+param([string]$NsisDir, [string]$Zig)
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
@@ -6,7 +6,6 @@ $originalPath = $env:Path
 $originalZig = $env:RPROBE_ZIG
 Push-Location $root
 try {
-    # Minimal GNU toolchains sometimes use Zig and LLD without MinGW windres.
     if ($Zig) {
         $env:RPROBE_ZIG = (Resolve-Path -LiteralPath $Zig).Path
         $bin = New-Item -ItemType Directory -Force "$root/build/zig-rc"
@@ -20,7 +19,7 @@ try {
     if ($LASTEXITCODE) { throw 'Windows build failed' }
     $target = (cargo metadata --manifest-path $manifest --no-deps --format-version 1 | ConvertFrom-Json).target_directory
     if ($env:CARGO_BUILD_TARGET) { $target = Join-Path $target $env:CARGO_BUILD_TARGET }
-    & "$PSScriptRoot/package.ps1" -Exe "$target/release/RProbeDesk.exe" -WixDir $WixDir
+    & "$PSScriptRoot/package.ps1" -Exe "$target/release/RProbeDesk.exe" -NsisDir $NsisDir
 } finally {
     $env:Path = $originalPath
     $env:RPROBE_ZIG = $originalZig

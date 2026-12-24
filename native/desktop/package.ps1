@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$Exe,
-    [string]$WixDir,
-    [string]$OutputDirectory
+    [string]$OutputDirectory,
+    [string]$NsisDir
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
@@ -9,13 +9,13 @@ $version = (Get-Content -Raw -LiteralPath "$PSScriptRoot/tauri.conf.json" | Conv
 $launcher = Get-Item -LiteralPath $Exe
 if ($launcher.VersionInfo.ProductVersion -ne $version) { throw "Expected RProbeDesk $version" }
 $catalog = Get-Item -LiteralPath "$root/app/build/generated/catalogResources/rprobe-catalog.jar"
-if (!$WixDir) { $WixDir = (Get-Command candle.exe).Source | Split-Path }
+if (!$NsisDir) { $NsisDir = (Get-Command makensis.exe).Source | Split-Path }
 if (!$OutputDirectory) { $OutputDirectory = "$root/dist/$version" }
 $output = New-Item -ItemType Directory -Path $OutputDirectory -Force
-$msi = Join-Path $output.FullName "RProbeDesk-$version-windows-x64.msi"
+$installer = Join-Path $output.FullName "RProbeDesk-$version-windows-x64.exe"
 
-# A fresh staging directory prevents stale files from entering the cabinet.
-$build = New-Item -ItemType Directory -Path "$root/build/windows-msi" -Force
+# A fresh staging directory prevents stale files from entering the installer.
+$build = New-Item -ItemType Directory -Path "$root/build/windows-installer" -Force
 $stage = New-Item -ItemType Directory -Path (Join-Path $build.FullName ([guid]::NewGuid()))
 try {
     & "$root/app/packaging/windows/stage-tools.ps1" -Cache "$root/app/build/windowsToolDownloads" -Destination "$stage/tools"
@@ -32,31 +32,22 @@ try {
         Copy-Item -LiteralPath $loader -Destination $stage.FullName
     }
 
-    foreach ($folder in 'scrcpy', 'licenses', 'sources') {
-        $files = Get-ChildItem -LiteralPath "$stage/tools/$folder" -File | Sort-Object Name
-        $include = @('<Include xmlns="http://schemas.microsoft.com/wix/2006/wi">')
-        foreach ($file in $files) {
-            $source = [System.Security.SecurityElement]::Escape($file.FullName)
-            $include += "<File Source=""$source"" />"
+    $nsis = Join-Path $NsisDir 'makensis.exe'
+    if (!(Test-Path -LiteralPath $nsis)) { throw "makensis.exe not found in $NsisDir" }
+    & $nsis "/DVERSION=$version" "/DSTAGE=$($stage.FullName)" "/DOUTFILE=$installer" "$PSScriptRoot/desktop.nsi"
+    if ($LASTEXITCODE) { throw "NSIS failed ($LASTEXITCODE)" }
+    $hash = Get-FileHash -Algorithm SHA256 -LiteralPath $installer
+    $manifest = Join-Path $output.FullName 'SHA256SUMS.txt'
+    $name = Split-Path $installer -Leaf
+    $entries = @(
+        if (Test-Path -LiteralPath $manifest) {
+            Get-Content -LiteralPath $manifest | Where-Object { ($_ -split '\s+')[-1].TrimStart('*') -ne $name }
         }
-        $include += '</Include>'
-        Set-Content -LiteralPath "$stage/$folder.wxi" -Value $include -Encoding UTF8
-    }
-    $defines = @("-dVersion=$version", "-dStage=$stage")
-    if (Test-Path -LiteralPath "$stage/WebView2Loader.dll") { $defines += '-dDynamicLoader=1' }
-    & "$WixDir/candle.exe" -nologo -arch x64 @defines "-I$stage" -out "$stage/desktop.wixobj" "$PSScriptRoot/desktop.wxs"
-    if ($LASTEXITCODE) { throw "WiX candle failed ($LASTEXITCODE)" }
-    # LocalAppData is intentional for this per-user package. Keep the original
-    # installer's same-version rebuild policy (inclusive upgrade and emus).
-    & "$WixDir/light.exe" -nologo -ext WixUIExtension -cultures:en-us -spdb -sice:ICE91 -sice:ICE61 -sice:ICE40 -out "$stage/desktop.msi" "$stage/desktop.wixobj"
-    if ($LASTEXITCODE) { throw "WiX light failed ($LASTEXITCODE)" }
-    Copy-Item -LiteralPath "$stage/desktop.msi" -Destination $msi -Force
-    $hash = Get-FileHash -Algorithm SHA256 -LiteralPath $msi
-    "$($hash.Hash.ToLowerInvariant())  $(Split-Path $msi -Leaf)" | Set-Content -Encoding ascii -LiteralPath "$output/SHA256SUMS.txt"
+        "$($hash.Hash.ToLowerInvariant())  $name"
+    )
+    Set-Content -Encoding ascii -LiteralPath $manifest -Value $entries
     $hash
 } finally {
     $dir = (Resolve-Path -LiteralPath $stage.FullName).Path
-    if ((Split-Path -Parent $dir) -eq $build.FullName) {
-        Remove-Item -LiteralPath $dir -Recurse -Force
-    }
+    if ((Split-Path -Parent $dir) -eq $build.FullName) { Remove-Item -LiteralPath $dir -Recurse -Force }
 }

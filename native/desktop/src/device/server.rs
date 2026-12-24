@@ -1,6 +1,6 @@
 //! A fresh, private loopback ADB server owns each legacy or mirror connection.
 //! This prevents stale transport IDs from being reused across sessions.
-use super::{err, text, Session};
+use super::err;
 use std::{
     env,
     io::{self, Read, Write},
@@ -13,10 +13,35 @@ use std::{
     time::{Duration, Instant},
 };
 use windows_sys::Win32::{
-    Foundation::ERROR_INSUFFICIENT_BUFFER,
+    Foundation::{ERROR_INSUFFICIENT_BUFFER, HWND},
     NetworkManagement::IpHelper::{GetExtendedTcpTable, TCP_TABLE_OWNER_PID_LISTENER},
     Networking::WinSock::AF_INET,
+    UI::WindowsAndMessaging::{
+        EnumWindows, GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow,
+        ShowWindowAsync, SW_RESTORE,
+    },
 };
+
+fn mirror_window(pid: u32) -> Option<HWND> {
+    struct Search {
+        pid: u32,
+        window: Option<HWND>,
+    }
+    unsafe extern "system" fn visit(hwnd: HWND, data: isize) -> i32 {
+        // EnumWindows calls this synchronously with our stack-local Search.
+        let search = &mut *(data as *mut Search);
+        let mut owner = 0;
+        GetWindowThreadProcessId(hwnd, &mut owner);
+        if owner == search.pid && IsWindowVisible(hwnd) != 0 {
+            search.window = Some(hwnd);
+            return 0;
+        }
+        1
+    }
+    let mut search = Search { pid, window: None };
+    unsafe { EnumWindows(Some(visit), std::ptr::addr_of_mut!(search) as isize) };
+    search.window
+}
 
 fn command(exe: &Path) -> Command {
     let mut cmd = Command::new(exe);
@@ -239,36 +264,80 @@ impl Binding {
         self.mirror.lock().unwrap().take();
     }
     pub fn mirroring(&self) -> bool {
+        self.window().is_some()
+    }
+
+    fn window(&self) -> Option<HWND> {
         self.mirror
             .lock()
             .unwrap()
             .as_mut()
-            .is_some_and(|p| matches!(p.0.try_wait(), Ok(None)))
+            .and_then(|p| match p.0.try_wait() {
+                Ok(None) => mirror_window(p.0.id()),
+                _ => None,
+            })
     }
 
-    pub fn mirror(&self, session: &Session, data: &serde_json::Value) -> Result<(), String> {
-        let exe = crate::tool("scrcpy", text(data, "scrcpy"))?;
+    pub fn focus_mirror(&self) -> bool {
+        let Some(hwnd) = self.window() else {
+            return false;
+        };
+        unsafe {
+            if IsIconic(hwnd) != 0 {
+                ShowWindowAsync(hwnd, SW_RESTORE);
+            }
+            SetForegroundWindow(hwnd);
+        }
+        true
+    }
+
+    pub fn mirror(&self, adb: &Path, serial: &str, exe: &Path) -> Result<(), String> {
         let mut client = self
             .server
             .lock()
             .unwrap()
             .as_ref()
             .ok_or("设备连接已断开")?
-            .client(&exe);
-        let serial = &session.0.serial;
+            .client(exe);
         client
-            .env("ADB", &session.0.adb)
+            .env("ADB", adb)
             .env_remove("SCRCPY_SERVER_PATH")
             .arg(format!("--serial={serial}"))
             .arg(format!("--window-title=RProbeDesk · {serial}"))
             .args(["--no-clipboard-autosync", "--no-audio"]);
-        let mut child = Process(client.spawn().map_err(err)?);
-        thread::sleep(Duration::from_millis(600));
-        if child.0.try_wait().map_err(err)?.is_some() || !self.alive() {
-            return Err("镜像进程未能启动，请检查 scrcpy 与 ADB 路径".into());
+        // Keep native resolution when possible. Some devices never deliver a
+        // first frame at full size. Retry once with the Android client's limits.
+        for (fallback, seconds) in [(false, 15), (true, 45)] {
+            if !self.alive() {
+                return Err("设备连接已断开".into());
+            }
+            if fallback {
+                client.args([
+                    "--force-adb-forward",
+                    "--max-size=1280",
+                    "--max-fps=30",
+                    "--video-bit-rate=3M",
+                ]);
+            }
+            let mut child = Process(client.spawn().map_err(err)?);
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_secs(seconds) {
+                if !self.alive() {
+                    return Err("设备连接已断开".into());
+                }
+                if child.0.try_wait().map_err(err)?.is_some() {
+                    break;
+                }
+                if mirror_window(child.0.id()).is_some() {
+                    let server = self.server.lock().unwrap();
+                    server.as_ref().ok_or("设备连接已断开")?;
+                    *self.mirror.lock().unwrap() = Some(child);
+                    return Ok(());
+                }
+                thread::sleep(Duration::from_millis(100));
+            }
         }
-        *self.mirror.lock().unwrap() = Some(child);
-        Ok(())
+        Err("未能显示镜像窗口，请检查设备连接和 scrcpy 后重试".into())
     }
 }
 
@@ -276,6 +345,29 @@ impl Binding {
 mod tests {
     use super::*;
     use std::net::TcpListener;
+
+    #[test]
+    fn live_process_without_window_is_not_mirroring() {
+        let sort = Path::new(&env::var_os("SystemRoot").unwrap()).join("System32/sort.exe");
+        // Keep sort alive on an empty pipe without a console window.
+        let mut child = Process(command(&sort).stdin(Stdio::piped()).spawn().unwrap());
+        assert!(mirror_window(child.0.id()).is_none());
+        assert!(child.0.try_wait().unwrap().is_none());
+    }
+
+    #[test]
+    #[ignore = "requires an authorized device and bundled Windows tools"]
+    fn mirror_on_device() {
+        let serial = env::var("RPROBE_TEST_SERIAL").unwrap();
+        let dir = std::path::PathBuf::from(env::var_os("RPROBE_TEST_TOOLS").unwrap());
+        let adb = dir.join("adb.exe");
+        let link = Binding::connect(&adb, &serial).unwrap();
+        link.mirror(&adb, &serial, &dir.join("scrcpy.exe")).unwrap();
+        assert!(link.mirroring());
+        assert!(link.focus_mirror());
+        link.stop_mirror();
+        assert!(!link.mirroring());
+    }
 
     #[test]
     fn a_rejected_transport_cannot_fall_back_to_another_device() {

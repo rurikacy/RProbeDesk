@@ -51,7 +51,7 @@ internal class MobileBridge(private val activity: MainActivity, private val host
             true
         }
         "discover", "pair", "connect", "confirm", "reconnect", "status", "disconnect",
-        "mirror", "mirrorStop", "screenshot", "panel", "details" -> device.run(op, data)
+        "keyboard", "mirror", "mirrorStop", "screenshot", "panel", "details" -> device.run(op, data)
         "load", "saveDevice", "removeDevice", "select", "markConnected", "saveCommand", "removeCommand",
         "reorderDevices", "reorderCommands", "settings", "syncImport", "syncExport", "syncApply",
         "davTest", "davDownload", "davUpload" -> settings.run(op, data)

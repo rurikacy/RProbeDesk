@@ -73,7 +73,7 @@ window.addEventListener('focus',scheduleMonitor)
 window.addEventListener('blur',scheduleMonitor)
 document.addEventListener('visibilitychange',scheduleMonitor)
 
-export function panel(root,title,{save}) {
+export function panel(root,title,{save,changeMirror}) {
     const id = state.session
     const active = () => root.isConnected && state.session === id
     const titleText = el('h2',{class:'ellipsis'},deviceName())
@@ -92,7 +92,7 @@ export function panel(root,title,{save}) {
     },'camera')
     const mirror = button(mobile?t('打开镜像','Mirror'):t('打开镜像','Open mirror'),async()=>{
         mirror.disabled = true
-        try { await call('mirror') } finally { mirror.disabled = false }
+        try { await changeMirror() } finally { mirror.disabled = false }
     },'monitor','primary')
     const copyInfo = button(t('复制设备信息','Copy device info'),()=>{
         const info = {'设备':deviceName(),'地址':state.active.address,...Object.assign({},...Object.values(groups(sample,details)))}

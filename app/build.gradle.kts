@@ -8,7 +8,7 @@ plugins {
     id("org.jetbrains.compose.hot-reload")
 }
 
-val releaseVersion = "1.4.1"
+val releaseVersion = "1.5.1"
 // Compose 1.13 provides native MCP screenshots on desktop and requires AGP 9.1 on Android.
 val sharedComposeVersion = "1.11.1"
 val supportedAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
@@ -116,7 +116,7 @@ android {
         applicationId = "dev.rprobedesk"
         minSdk = 30
         targetSdk = 35
-        versionCode = 29
+        versionCode = 30
         versionName = releaseVersion
         developmentAbi?.let { ndk.abiFilters.add(it) }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

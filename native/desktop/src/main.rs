@@ -82,9 +82,13 @@ fn title_theme(mode: &Value) -> Option<tauri::Theme> {
 #[tauri::command]
 async fn run(window: tauri::WebviewWindow, op: String, data: Value) -> Result<Value, String> {
     let change_theme = op == "settings" && data.get("colorMode").is_some();
+    let update_install = op == "downloadUpdate";
     let result = tauri::async_runtime::spawn_blocking(move || dispatch(&op, data))
         .await
         .map_err(|e| e.to_string())??;
+    if update_install && result.as_bool() == Some(true) {
+        window.app_handle().exit(0);
+    }
     if change_theme {
         let _ = window.set_theme(title_theme(&result["colorMode"]));
     }

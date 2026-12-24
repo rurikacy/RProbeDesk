@@ -64,10 +64,10 @@ export function settings(root,title,{save,render,version,disconnect}) {
             if (!tag) return toast(t('已是最新版本','Up to date'))
             if (!await confirmAction(t('发现新版本 ','Update available ')+tag,
                 mobile ? t('下载并校验 Android 安装包？','Download and verify the Android APK?') :
-                    t('下载并校验 Windows 安装包？','Download and verify the Windows installer?'))) return
+                    t('下载并自动安装 Windows 更新？','Download and install the Windows update automatically?'))) return
             const path = await call('downloadUpdate',{version:tag})
             if (path) toast(mobile ? t('校验通过，请按系统提示安装。','Verified. Follow the system prompts to install.') :
-                t('校验通过，请退出程序后运行安装包。','Verified. Exit the app before running the installer.')+'\n'+path)
+                t('下载完成，正在退出并安装新版本。','Downloaded. The app will close and install the new version.'))
         } finally {check.disabled=false}
     },'refresh')
     root.classList.add('settings')

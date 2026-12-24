@@ -1,6 +1,6 @@
 {
   "productName": "RProbeDesk",
-  "version": "1.4.1",
+  "version": "1.5.1",
   "identifier": "dev.rprobedesk",
   "build": { "frontendDist": "../desktop/ui" },
   "app": {

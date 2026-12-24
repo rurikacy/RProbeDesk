@@ -2,6 +2,7 @@ use reqwest::blocking::Client;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
+use std::process::Command;
 use std::time::Duration;
 
 const RELEASES: &str = "https://github.com/rurikacy/RProbeDesk/releases";
@@ -65,14 +66,7 @@ pub fn download(tag: &str) -> Result<Value, String> {
     if version(tag)? <= version(env!("CARGO_PKG_VERSION"))? {
         return Err("无可用升级".into());
     }
-    let name = format!("RProbeDesk-{tag}-windows-x64.msi");
-    let Some(path) = rfd::FileDialog::new()
-        .set_file_name(&name)
-        .add_filter("MSI", &["msi"])
-        .save_file()
-    else {
-        return Ok(Value::Null);
-    };
+    let name = format!("RProbeDesk-{tag}-windows-x64.exe");
     let client = client(300)?;
     let get = |file: &str| {
         client
@@ -87,36 +81,62 @@ pub fn download(tag: &str) -> Result<Value, String> {
         .read_to_string(&mut manifest)
         .map_err(|e| e.to_string())?;
     let expected = checksum(&manifest, &name)?;
-    let mut file = tempfile::NamedTempFile::new_in(path.parent().ok_or("路径无效")?)
-        .map_err(|e| e.to_string())?;
     let mut response = get(&name)?;
+    let installer = verified_installer(&mut response, expected)?;
+    Command::new(&installer)
+        .current_dir(installer.parent().unwrap())
+        .arg("/S")
+        .arg(format!("/UPDATEPID={}", std::process::id()))
+        .spawn()
+        .map_err(|e| format!("无法启动安装程序：{e}"))?;
+    // The installer still needs its own image until setup completes.
+    let _ = installer.keep();
+    Ok(json!(true))
+}
+
+fn verified_installer(input: &mut impl Read, expected: &str) -> Result<tempfile::TempPath, String> {
+    let mut file = tempfile::Builder::new()
+        .prefix("RProbeDesk-update-")
+        .suffix(".exe")
+        .tempfile()
+        .map_err(|e| e.to_string())?;
     let mut hash = Sha256::new();
     let mut buffer = [0u8; 65536];
     loop {
-        let n = response.read(&mut buffer).map_err(|e| e.to_string())?;
+        let n = input.read(&mut buffer).map_err(|e| e.to_string())?;
         if n == 0 {
             break;
         }
         hash.update(&buffer[..n]);
         file.write_all(&buffer[..n]).map_err(|e| e.to_string())?;
     }
+    file.flush().map_err(|e| e.to_string())?;
     if !format!("{:x}", hash.finalize()).eq_ignore_ascii_case(expected) {
         return Err("安装包校验失败".into());
     }
-    file.persist(&path).map_err(|e| e.to_string())?;
-    Ok(json!(path))
+    Ok(file.into_temp_path())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_verified_bytes_can_be_launched() {
+        let digest = format!("{:x}", Sha256::digest(b"installer"));
+        assert!(verified_installer(&mut &b"corrupt"[..], &digest).is_err());
+        let path = verified_installer(&mut &b"installer"[..], &digest).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"installer");
+        assert_eq!(path.extension().unwrap(), "exe");
+    }
+
     #[test]
     fn check_tag_and_exact_asset() {
         assert!(version("1.10.0").unwrap() > version("1.4.0").unwrap());
         assert!(version("1.4.0/../foo").is_err());
-        let line = format!("{} *setup.msi", "a".repeat(64));
-        assert!(checksum(&line, "setup.msi").is_ok());
-        assert!(checksum(&line, "up.msi").is_err());
-        assert!(checksum(&format!("{line}\n{line}"), "setup.msi").is_err());
+        let line = format!("{} *setup.exe", "a".repeat(64));
+        assert!(checksum(&line, "setup.exe").is_ok());
+        assert!(checksum(&line, "up.exe").is_err());
+        assert!(checksum(&format!("{line}\n{line}"), "setup.exe").is_err());
     }
 }

@@ -22,7 +22,7 @@ use std::{
         atomic::{AtomicBool, AtomicU64, Ordering},
         Arc, Mutex, OnceLock,
     },
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 static ACTIVE: Mutex<Option<Session>> = Mutex::new(None);
@@ -138,6 +138,7 @@ struct Inner {
     adb: PathBuf,
     tls: Option<(i64, Arc<wireless::Device>)>,
     link: Mutex<Option<Arc<Binding>>>,
+    mirror_start: Mutex<()>,
     closed: AtomicBool,
     challenge: Mutex<Challenge>,
     probe: OnceLock<Probe>,
@@ -218,9 +219,13 @@ impl Session {
     }
 
     fn mirror(&self, data: &Value) -> Result<(), String> {
+        let _start = self.0.mirror_start.try_lock().map_err(|_| "镜像正在启动")?;
         let mut slot = self.0.link.lock().unwrap();
-        if slot.as_ref().is_some_and(|l| l.mirroring()) {
-            return Ok(());
+        if let Some(link) = slot.as_ref() {
+            if link.focus_mirror() {
+                return Ok(());
+            }
+            link.stop_mirror();
         }
         if self.0.tls.is_some() {
             // Validate that the private server used by scrcpy reached the same
@@ -239,13 +244,20 @@ impl Session {
             }
             *slot = Some(link);
         }
-        slot.as_ref().ok_or("设备会话已关闭")?.mirror(self, data)
+        let link = slot.clone().ok_or("设备会话已关闭")?;
+        drop(slot); // Keep status, shell and disconnect available while waiting for video.
+        let exe = crate::tool("scrcpy", text(data, "scrcpy"))?;
+        link.mirror(&self.0.adb, &self.0.serial, &exe)
     }
 
     fn screenshot(&self) -> Result<Value, String> {
+        let timestamp = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis();
         let Some(path) = rfd::FileDialog::new()
             .add_filter("PNG", &["png"])
-            .set_file_name("RProbeDesk.png")
+            .set_file_name(format!("RProbeDesk_{timestamp}.png"))
             .save_file()
         else {
             return Ok(Value::Null);
@@ -331,6 +343,7 @@ fn connect(data: &Value, addr: SocketAddr, retry: Option<&Session>) -> Result<Va
         adb,
         tls,
         link: Mutex::new(link),
+        mirror_start: Mutex::new(()),
         closed: AtomicBool::new(false),
         challenge: Mutex::default(),
         probe: OnceLock::new(),
